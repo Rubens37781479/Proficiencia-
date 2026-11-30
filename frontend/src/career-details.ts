@@ -1,0 +1,15 @@
+﻿export const careerDetails = {
+  tecnologia: { careers: ['Desenvolvimento de software', 'Análise de sistemas', 'Segurança da informação'], activities: ['Construir e testar aplicações', 'Modelar dados', 'Automatizar processos'] },
+  saude: { careers: ['Medicina', 'Enfermagem', 'Fisioterapia'], activities: ['Acompanhar pacientes', 'Promover a prevenção', 'Apoiar a recuperação funcional'] },
+  direito: { careers: ['Advocacia', 'Consultoria jurídica', 'Mediação'], activities: ['Interpretar normas', 'Construir argumentos', 'Apoiar a resolução de conflitos'] },
+  engenharia: { careers: ['Engenharia civil', 'Engenharia mecânica', 'Engenharia elétrica'], activities: ['Projetar estruturas e equipamentos', 'Testar protótipos', 'Analisar requisitos técnicos'] },
+  negocios: { careers: ['Gestão de operações', 'Análise financeira', 'Contabilidade'], activities: ['Montar orçamentos', 'Analisar custos', 'Organizar processos'] },
+  educacao: { careers: ['Docência', 'Coordenação pedagógica', 'Produção de material didático'], activities: ['Planejar aulas', 'Preparar materiais', 'Acompanhar a aprendizagem'] },
+  psicologia: { careers: ['Psicologia clínica', 'Psicologia escolar', 'Psicologia organizacional'], activities: ['Estudar o comportamento', 'Trabalhar com grupos', 'Realizar pesquisa sobre processos psicológicos'] },
+  design: { careers: ['Design gráfico', 'Design de produto', 'Ilustração'], activities: ['Desenvolver conceitos visuais', 'Criar protótipos', 'Testar soluções com o público'] },
+  comunicacao: { careers: ['Jornalismo', 'Publicidade', 'Pesquisa de mercado'], activities: ['Apurar informações', 'Planejar campanhas', 'Estudar públicos'] },
+  humanas: { careers: ['Pesquisa social', 'Docência em história', 'Gestão de patrimônio cultural'], activities: ['Interpretar fontes históricas', 'Realizar entrevistas', 'Estudar culturas e instituições'] },
+  exatas: { careers: ['Estatística', 'Pesquisa em física', 'Docência em matemática'], activities: ['Modelar fenômenos com equações', 'Analisar dados e probabilidades', 'Planejar experimentos e interpretar medições'] },
+  biologicas: { careers: ['Biologia', 'Pesquisa em biotecnologia', 'Conservação ambiental'], activities: ['Estudar organismos', 'Monitorar ecossistemas', 'Investigar processos celulares'] },
+  agrarias: { careers: ['Agronomia', 'Zootecnia', 'Engenharia florestal'], activities: ['Avaliar solo e cultivos', 'Planejar a produção animal', 'Manejar recursos florestais'] },
+}
