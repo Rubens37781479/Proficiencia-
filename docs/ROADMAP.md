@@ -1,10 +1,9 @@
 ﻿# Roadmap
 
-1. Estrutura do projeto e catálogo inicial com fundos temáticos por trilha.
-2. PostgreSQL, migrações, cadastro, autenticação e isolamento entre escolas.
-3. Questionário introdutório de interesses implementado. Painel do estudante e retomada de avaliações pendentes.
-4. Desafios, pontuação por habilidade e configuração versionada da avaliação.
-5. Resultado inicial com ranking de interesses e trilhas temáticas implementado. Gráficos, histórico e integração com desafios pendentes.
-6. Painéis da escola e da administração, relatórios e auditoria.
-7. Testes integrados, acessibilidade, documentação acadêmica e validação institucional antes de usar dados reais.
-
+1. Catálogo com fundos temáticos por trilha. Implementado.
+2. PostgreSQL, migrações, contas e isolamento entre escolas. Pendente para persistência institucional.
+3. Questionário geral de interesses versionado e aprofundamento em 13 trilhas. Implementado.
+4. Motor de recomendação no FastAPI. Implementado para interesses declarados. Desafios e avaliação separada de habilidades ficam para uma nova etapa.
+5. Resultados com explicações, gráficos e classificação. Implementado com continuidade na sessão da aba. Histórico institucional pendente.
+6. Painéis da escola e administração, relatórios e auditoria. Pendentes.
+7. Revisão das atividades com o público-alvo, acessibilidade assistiva e avaliação institucional de privacidade antes do piloto. Pendentes.

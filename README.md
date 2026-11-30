@@ -1,17 +1,45 @@
 ﻿# Proficiência
 
-Plataforma de orientação vocacional para estudantes do 3º ano do Ensino Médio. A versão atual oferece uma entrada com nome ou apelido, um questionário de 13 perguntas e um catálogo temático com cursos, carreiras e atividades por área. O nome e as respostas ficam em memória e são descartados ao recarregar a página.
+Apoio experimental à orientação vocacional para estudantes do Ensino Médio. A versão atual oferece uma avaliação geral de 10 perguntas, recomendações calculadas pela API e aprofundamentos nas 13 trilhas profissionais.
 
 ## Executar no Windows
 
-Com Node.js 24 e npm disponíveis, execute na raiz do projeto:
+Pré-requisitos: Node.js 24, npm e Python 3.14. Na raiz do projeto, instale as dependências:
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
 npm.cmd --prefix frontend ci
+```
+
+Se o comando `python` apontar para a Microsoft Store, use o caminho de um interpretador instalado. Com `uv`, também é possível executar `uv venv .venv --python 3.14` e `uv pip install --python .\.venv\Scripts\python.exe -r backend/requirements-dev.txt`.
+
+No primeiro terminal, inicie a API:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+No segundo terminal, inicie o frontend:
+
+```powershell
 npm.cmd --prefix frontend run dev
 ```
 
-Abra o endereço informado pelo Vite. Para verificar a compilação, execute `npm.cmd --prefix frontend run build`.
+Abra o endereço informado pelo Vite. A documentação interativa da API está em `http://127.0.0.1:8000/docs`. A avaliação local funciona sem Docker ou banco de dados. Em produção, publique o frontend e encaminhe `/api` ao FastAPI na mesma origem.
 
-Consulte o [roadmap](docs/ROADMAP.md) e a [arquitetura](docs/ARQUITETURA.md).
+## Verificar
 
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+```
+
+Para os testes de navegador, mantenha os dois servidores ativos. Use `$env:PROFICIENCIA_BROWSER_CHANNEL = 'msedge'` no Windows com Edge instalado, ou instale o Chromium do Playwright com `npm.cmd --prefix frontend exec -- playwright install chromium`. Defina `PROFICIENCIA_TEST_URL` se o Vite usar uma porta diferente de 5173.
+
+```powershell
+npm.cmd --prefix frontend run test:e2e
+```
+
+Consulte a [metodologia](docs/METODOLOGIA_AVALIACAO.md), os [contratos](docs/API_AVALIACAO.md), a [arquitetura](docs/ARQUITETURA.md), a [privacidade](docs/SEGURANCA_LGPD.md) e o [roadmap](docs/ROADMAP.md).

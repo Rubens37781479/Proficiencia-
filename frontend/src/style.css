@@ -170,7 +170,7 @@ h1 { font-size: clamp(2.05rem, 5vw, 3.65rem); line-height: 1.08; letter-spacing:
 .card-copy .interest-level { color: var(--accent-text); font-weight: 700; }
 .trail-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .85rem; margin-top: .9rem; }
 .courses { border-radius: 17px; padding: 1.25rem; }
-.courses h2 { font-size: 1.12rem; }
+
 .courses ul { padding-left: 1.1rem; margin-bottom: 0; }
 .courses li { margin-block: .55rem; }
 .highlights, .no-highlight { margin-top: 1.65rem; }
@@ -197,4 +197,27 @@ h1 { font-size: clamp(2.05rem, 5vw, 3.65rem); line-height: 1.08; letter-spacing:
 }
 
 
+
+
+.action-link { display: inline-flex; align-items: center; text-decoration: none; }
+.result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.dimension-panel, .recommendation-reason { margin-top: 1rem; padding: clamp(1rem, 3vw, 1.65rem); }
+.dimension-panel h2 { margin-bottom: 1rem; }
+.dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 1rem; }
+.index + .index { margin-top: .7rem; }
+.dimensions .index { margin-top: 0; }
+.index-fill { transform: scaleX(var(--index)); animation: show-index .65s ease-out both; }
+@keyframes show-index { from { transform: scaleX(0); } }
+.rank-label { font-weight: 700; }
+.recommendation-reason h4 { margin: 1rem 0 .4rem; font-size: 1rem; }
+.recommendation-reason p, .recommendation-reason li { line-height: 1.5; }
+.recommendation-reason ul { padding-left: 1.2rem; }
+.selection { display: inline-flex; gap: .45rem; align-items: center; }
+.selection input { flex: none; accent-color: #6541c5; }
+.courses h3 { font-size: 1.12rem; }
+.assessment-error { margin-top: .8rem; padding: .65rem; border: 1px solid var(--border); border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .index-fill { animation: none; } }
+.area-selection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: .55rem 1rem; margin: 0 0 1rem; padding: 0; border: 0; }
+.top-recommendation .banner { min-height: 215px; box-shadow: var(--shadow), inset 0 0 0 2px #ffffff2e; }
+.copy .rank-label { margin: 0 0 .35rem; }
 
