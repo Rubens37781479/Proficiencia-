@@ -1,5 +1,5 @@
 ﻿import os
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -7,13 +7,17 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
+from .adaptive import MODES, adaptive_selection, summarize
+from .academic import router as academic_router
 from .catalog import (AREAS, CHOICES, LEGACY_QUESTIONS, LEGACY_QUESTIONNAIRE_VERSION,
                       QUESTIONS, QUESTIONNAIRE_VERSION, SCORING_VERSION,
                       SUPPLEMENT_VERSION, Question, supplement_questions)
 from .occupation_catalog import OccupationCatalog, get_occupation_catalog
-from .recommendation import RecommendationEngine
+from .recommendation import Criteria, RecommendationEngine
+from .vocational_bank import QUESTIONS_60, UNKNOWN, VERSION
 
-app = FastAPI(title="Proficiência", version="1.0.0")
+app = FastAPI(title="Proficiência", version="3.0.0")
+app.include_router(academic_router)
 origins = [origin.strip() for origin in os.getenv("PROFICIENCIA_CORS_ORIGINS", "").split(",") if origin.strip()]
 if origins:
     if "*" in origins:
@@ -24,7 +28,9 @@ if origins:
 profiles = {area: data.dimension_weights() for area, data in AREAS.items()}
 engine = RecommendationEngine(QUESTIONS, profiles)
 legacy_engine = RecommendationEngine(LEGACY_QUESTIONS, profiles)
+full_engine = RecommendationEngine(QUESTIONS_60, profiles, Criteria(min_direct=3, min_dimension=5))
 general_versions = {
+    VERSION: (QUESTIONS_60, full_engine),
     QUESTIONNAIRE_VERSION: (QUESTIONS, engine),
     LEGACY_QUESTIONNAIRE_VERSION: (LEGACY_QUESTIONS, legacy_engine),
 }
@@ -40,7 +46,7 @@ async def invalid_request(_request: Request, error: RequestValidationError) -> J
 class Answer(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     id: Annotated[str, Field(min_length=1, max_length=80)]
-    value: Interest
+    value: Annotated[StrictInt, Field(ge=0, le=5)]
 
 
 class Submission(BaseModel):
@@ -52,6 +58,7 @@ class Submission(BaseModel):
 class PublicQuestion(BaseModel):
     id: str
     prompt: str
+    category: str | None = None
 
 
 class Questionnaire(BaseModel):
@@ -72,6 +79,7 @@ class DimensionResult(BaseModel):
 
 
 class AreaResult(BaseModel):
+    band: str
     id: str
     rank: int
     score: float
@@ -82,7 +90,16 @@ class AreaResult(BaseModel):
     evidence: list[Evidence]
 
 
+class Affinity(BaseModel):
+    id: str
+    score: float
+    band: str
+
+
 class GeneralResult(BaseModel):
+    exploration: list[Affinity]
+    affinities: list[Affinity]
+    unknown: int
     version: str
     scoring_version: str
     threshold: float
@@ -112,8 +129,11 @@ class AreaMetadata(BaseModel):
 
 
 def questionnaire(questions: tuple[Question, ...], version: str) -> Questionnaire:
-    return Questionnaire(version=version, choices=list(CHOICES), questions=[
-        PublicQuestion(id=question.id, prompt=question.prompt) for question in questions
+    choices = list(CHOICES)
+    if version == VERSION:
+        choices.append("Ainda não conheço esta atividade")
+    return Questionnaire(version=version, choices=choices, questions=[
+        PublicQuestion(id=question.id, prompt=question.prompt, category=question.category) for question in questions
     ])
 
 
@@ -128,6 +148,8 @@ def validate_submission(submission: Submission, version: str,
             raise HTTPException(422, "A avaliação contém uma pergunta desconhecida.")
         if answer.id in answers:
             raise HTTPException(422, "A avaliação contém uma resposta duplicada.")
+        if answer.value == UNKNOWN and version != VERSION:
+            raise HTTPException(422, "Esta versão não possui a alternativa de desconhecimento.")
         answers[answer.id] = answer.value
     return answers
 
@@ -138,9 +160,12 @@ def require_area(area: str) -> None:
 
 
 @app.get("/api/questionnaire", response_model=Questionnaire)
-def general_questionnaire(response: Response):
+def general_questionnaire(response: Response, version: str = VERSION):
     response.headers["Cache-Control"] = "no-store"
-    return questionnaire(QUESTIONS, QUESTIONNAIRE_VERSION)
+    selected = general_versions.get(version)
+    if selected is None:
+        raise HTTPException(404, "Versão do questionário indisponível.")
+    return questionnaire(selected[0], version)
 
 
 @app.get("/api/areas", response_model=dict[str, AreaMetadata])
@@ -156,12 +181,16 @@ def evaluate(submission: Submission, response: Response):
         raise HTTPException(409, "Versão do questionário indisponível. Recomece a avaliação.")
     questions, scorer = version
     answers = validate_submission(submission, submission.version, questions)
-    return {**scorer.evaluate(answers), "version": submission.version, "scoring_version": SCORING_VERSION}
+    known = {key: value for key, value in answers.items() if value != UNKNOWN}
+    return {**scorer.evaluate(known), "unknown": len(answers) - len(known),
+            "version": submission.version, "scoring_version": "riasec-2" if submission.version == VERSION else SCORING_VERSION}
 
 
 @app.get("/api/areas/{area}/questionnaire", response_model=Questionnaire)
-def area_questionnaire(area: str):
+def area_questionnaire(area: str, mode: Literal["breve", "foco"] | None = None):
     require_area(area)
+    if mode:
+        return questionnaire(tuple(question for question, _ in adaptive_selection(area, mode)), f"aprofundamento-2-{mode}")
     return questionnaire(supplement_questions(area), SUPPLEMENT_VERSION)
 
 
@@ -169,6 +198,11 @@ def area_questionnaire(area: str):
 def evaluate_area(area: str, submission: Submission, response: Response):
     require_area(area)
     response.headers["Cache-Control"] = "no-store"
+    mode = submission.version.removeprefix("aprofundamento-2-")
+    if mode in MODES and submission.version == f"aprofundamento-2-{mode}":
+        selected = adaptive_selection(area, mode)
+        answers = validate_submission(submission, f"aprofundamento-2-{mode}", tuple(q for q, _ in selected))
+        return {"version": submission.version, "area": area, "specialties": summarize(selected, answers)}
     questions = supplement_questions(area)
     answers = validate_submission(submission, SUPPLEMENT_VERSION, questions)
     specialties = [

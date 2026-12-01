@@ -167,6 +167,7 @@ class Question:
     areas: tuple[str, ...]
     dimensions: str
     weight: int = 1
+    category: str | None = None
 
 
 # Interleave areas so neighboring items usually describe different contexts.

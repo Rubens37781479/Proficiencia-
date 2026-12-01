@@ -1,6 +1,7 @@
 ﻿export interface Question {
   id: string
   prompt: string
+  category?: string | null
 }
 
 export interface Questionnaire {
@@ -19,6 +20,7 @@ export interface Dimension {
 export interface Recommendation {
   id: string
   rank: number
+  band?: string
   score: number
   direct_score: number
   profile_score: number
@@ -28,6 +30,8 @@ export interface Recommendation {
 }
 
 export interface GeneralResult {
+  exploration?: { id: string; score: number; band: string }[]
+  unknown?: number
   version: string
   scoring_version: string
   threshold: number
@@ -78,13 +82,16 @@ function validAnswer(value: unknown, choices = 5): value is number {
 
 function isQuestionnaire(value: unknown): value is Questionnaire {
   return isRecord(value) && typeof value.version === 'string' && isTextList(value.choices)
-    && value.choices.length === 5 && Array.isArray(value.questions) && value.questions.every(isQuestion)
+    && (value.choices.length === 5 || value.choices.length === 6) && Array.isArray(value.questions) && value.questions.every(isQuestion)
 }
 
 export function isGeneralResult(value: unknown): value is GeneralResult {
   return isRecord(value) && typeof value.version === 'string' && typeof value.scoring_version === 'string'
     && isScore(value.threshold) && isCount(value.answered) && isCount(value.total) && value.answered <= value.total
     && isTextList(value.insufficient)
+    && (value.unknown === undefined || isCount(value.unknown))
+    && (value.exploration === undefined || (Array.isArray(value.exploration) && value.exploration.every((area: unknown) =>
+      isRecord(area) && typeof area.id === 'string' && typeof area.band === 'string' && isScore(area.score))))
     && Array.isArray(value.dimensions) && value.dimensions.every((item: unknown) =>
       isRecord(item) && typeof item.id === 'string' && typeof item.label === 'string'
       && isCount(item.answered) && (item.score === null || isScore(item.score)))
@@ -155,8 +162,8 @@ export function assessmentApi(fetcher: typeof fetch) {
   }
 
   return {
-    questionnaire: (area: string | undefined, signal: AbortSignal) => (
-      request((area ? areaPath(area) : '') + '/questionnaire', fetcher, isQuestionnaire, { signal })
+    questionnaire: (area: string | undefined, signal: AbortSignal, mode?: "breve" | "foco") => (
+      request((area ? areaPath(area) : '') + '/questionnaire' + (area && mode ? '?mode=' + mode : ''), fetcher, isQuestionnaire, { signal })
     ),
     general: (survey: Questionnaire, answers: Answers, signal: AbortSignal) => (
       submit('/evaluations', survey, answers, signal, (body): body is GeneralResult =>
@@ -171,4 +178,3 @@ export function assessmentApi(fetcher: typeof fetch) {
 }
 
 export const api = assessmentApi((input, init) => fetch(input, init))
-

@@ -1,0 +1,144 @@
+﻿.career-horizon, .horizon-details { --horizon-radius: 24px; }
+.horizon-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.horizon-intro { text-align: center; margin: clamp(.7rem, 3.5vw, 3rem) auto clamp(1.65rem, 4vw, 3.2rem); }
+.horizon-kicker { color: var(--accent-text); text-transform: uppercase; letter-spacing: .13em; font-size: .75rem; font-weight: 800; }
+.horizon-intro h1 { margin: .52rem 0 .72rem; font-size: clamp(2rem, 5.5vw, 4.4rem); letter-spacing: -.069em; line-height: 1.04; }
+.horizon-intro > p:last-child { color: var(--muted); font-size: clamp(.95rem, 2vw, 1.16rem); }
+.horizon-hero {
+  min-height: 398px; position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: 1.18fr .9fr; align-items: center;
+  border-radius: calc(var(--horizon-radius) + 7px); border: 1px solid color-mix(in srgb, var(--career-accent, #a9abff) 43%, transparent);
+  color: #f7faff;
+  background:
+    radial-gradient(ellipse at 77% 47%, color-mix(in srgb, var(--career-accent, #a9abff) 25%, transparent), transparent 43%),
+    linear-gradient(120deg, #0b1328 9%, color-mix(in srgb, var(--trail, #33418f) 48%, #10172b) 61%, #0c182e);
+  box-shadow: 0 22px 65px color-mix(in srgb, var(--trail, #34439a) 29%, transparent), inset 0 1px 0 #ffffff23;
+}
+.horizon-hero::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: radial-gradient(circle, #ffffff38 .65px, transparent .8px) 0 0 / 17px 17px;
+  mask-image: linear-gradient(90deg, transparent 26%, #000 100%); opacity: .65;
+}
+.horizon-hero-copy { padding: clamp(1.35rem, 5.2vw, 4rem); min-width: 0; }
+.horizon-hero .horizon-kicker { color: color-mix(in srgb, var(--career-accent, #a9abff) 54%, white); }
+.horizon-hero h3 { font-size: clamp(2rem, 4.4vw, 4rem); line-height: 1.04; letter-spacing: -.061em; margin: .55rem 0 .75rem; text-wrap: balance; }
+.horizon-hero h3 + p { color: #dbe4f7; max-width: 38ch; line-height: 1.58; }
+.horizon-score {
+  display: flex; align-items: baseline; gap: .4rem; font-variant-numeric: tabular-nums; margin-top: 1.28rem; line-height: 1;
+}
+.horizon-score strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.065em; }
+.horizon-score > span { color: #d1dbed; font-weight: 600; }
+.horizon-score-label { margin: .33rem 0 1rem; color: #d1dbed; font-size: .88rem; }
+.horizon-cta {
+  display: inline-flex; align-items: center; gap: .54rem; min-height: 43px; padding: .62rem .95rem;
+  border-radius: 999px; background: #f0f6ff; color: #161f37; font-weight: 780; text-decoration: none;
+  transition: transform .2s ease, background-color .2s ease;
+}
+.horizon-cta:focus-visible { outline-color: #fff; }
+.horizon-cta:hover { background: #fff; transform: translateY(-2px); }
+.horizon-cta:active { transform: scale(.98); }
+.horizon-orbit {
+  position: relative; isolation: isolate; justify-self: center; width: min(92%, 335px); aspect-ratio: 1;
+  color: color-mix(in srgb, var(--career-accent, #a9abff) 58%, #fff);
+  display: grid; place-items: center; margin: .6rem 1rem .6rem 0;
+}
+.horizon-orbit::before {
+  content: ''; position: absolute; inset: 9%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--career-accent, #a9abff) 32%, transparent), transparent 66%);
+}
+.horizon-ring { position: absolute; border: 1px solid #e5ebff49; border-radius: 50%; animation: horizon-orbit-spin 28s linear infinite; }
+.horizon-ring i { position: absolute; top: 8%; left: 18%; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.horizon-ring i + i { top: auto; left: auto; right: 13%; bottom: 13%; width: 4px; height: 4px; }
+.ring-outer { inset: 4%; }
+.ring-middle { inset: 15%; animation-duration: 19s; animation-direction: reverse; border-style: dashed; }
+.ring-inner { inset: 28%; animation-duration: 14s; }
+.horizon-core {
+  width: 35%; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid #ffffff66; border-radius: 32%;
+  background: linear-gradient(145deg, #ffffff32, #ffffff0a); box-shadow: 0 0 40px #9bd5ff32;
+  animation: horizon-float 4.5s ease-in-out infinite;
+}
+.horizon-core svg { width: 58%; height: 58%; }
+@keyframes horizon-orbit-spin { to { transform: rotate(360deg); } }
+@keyframes horizon-float { 50% { transform: translateY(-8px); } }
+
+.horizon-subtitle, .horizon-exploration h2 { margin: 1.7rem 0 .75rem; font-size: clamp(1.3rem, 3vw, 1.72rem); letter-spacing: -.036em; }
+.horizon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: .85rem; }
+.horizon-card, .horizon-empty, .horizon-detail-shell {
+  border: 1px solid var(--border); border-radius: var(--horizon-radius);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--career-accent, #a9abff) 12%, var(--surface)), var(--glass) 70%);
+  box-shadow: var(--shadow);
+}
+.horizon-card {
+  position: relative; isolation: isolate; padding: 1.05rem; display: grid; align-content: start; gap: .66rem;
+  transition: transform .2s ease, border-color .2s ease;
+}
+.horizon-card::before {
+  position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: inherit; content: ''; opacity: 0;
+  background: radial-gradient(160px at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--career-accent, #a9abff) 25%, transparent), transparent);
+  transition: opacity .2s ease;
+}
+.horizon-card-top { display: flex; align-items: center; justify-content: space-between; gap: .55rem; font-size: .82rem; font-weight: 780; color: var(--muted); }
+.horizon-token { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--selected); color: var(--accent-text); }
+.horizon-card h3 { font-size: 1.15rem; line-height: 1.22; letter-spacing: -.029em; }
+.horizon-card > a, .horizon-back { display: inline-flex; align-items: center; width: fit-content; gap: .33rem; font-weight: 740; color: var(--accent-text); }
+.horizon-card > a { min-height: 32px; }
+.horizon-note { margin: 1rem 0; color: var(--muted); line-height: 1.5; }
+.horizon-empty { padding: clamp(1rem, 4vw, 2.15rem); }
+.horizon-empty h3 { margin: .55rem 0 .4rem; font-size: 1.4rem; }
+.horizon-empty p { margin-bottom: .9rem; color: var(--muted); line-height: 1.55; }
+.horizon-profile { margin-top: 1rem; padding: .9rem 1.15rem; }
+.horizon-profile summary { min-height: 33px; cursor: pointer; font-weight: 780; align-content: center; }
+.horizon-profile[open] summary { margin-bottom: .8rem; }
+.horizon-profile-content { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(0, 1.6fr); align-items: center; gap: 1rem; }
+.horizon-profile-content p, .horizon-dimensions p { color: var(--muted); line-height: 1.48; }
+.horizon-dimensions { margin-top: .8rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); gap: .75rem; }
+.horizon-dimensions p { margin-top: .43rem; font-size: .88rem; }
+.horizon-footer { margin-top: 1.5rem; }
+.horizon-link-button { background: transparent; border: 0; text-decoration: underline; cursor: pointer; color: var(--muted); min-height: 43px; }
+.horizon-back { min-height: 42px; margin-bottom: .65rem; }
+.horizon-detail-shell { overflow: clip; }
+.horizon-detail-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; padding: clamp(1rem, 4vw, 2rem); }
+.horizon-detail-heading h1 { font-size: clamp(1.8rem, 4.8vw, 3.5rem); }
+.horizon-detail-heading .horizon-kicker { margin-bottom: .25rem; }
+.horizon-detail-score { margin-inline-start: auto; color: var(--accent-text); font-size: 1.35rem; white-space: nowrap; }
+.horizon-detail-score small { font-size: .78rem; }
+.horizon-tab-scroll { overflow-x: auto; border-block: 1px solid var(--border); padding: .25rem .55rem; }
+.horizon-tabs { display: flex; width: max-content; gap: .2rem; }
+.horizon-tabs button { border: 0; border-radius: 10px; background: transparent; padding: .55rem .66rem; min-height: 42px; cursor: pointer; font-weight: 650; color: var(--muted); }
+.horizon-tabs button[aria-selected="true"] { background: var(--selected); color: var(--accent-text); font-weight: 800; }
+.horizon-panel-content, .horizon-detail-actions { padding: clamp(.95rem, 4vw, 1.9rem); }
+.horizon-panel-content h2 { margin-bottom: .55rem; font-size: 1.25rem; }
+.horizon-panel-content p { margin-bottom: .65rem; line-height: 1.6; }
+.horizon-detail-actions { border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .58rem; }
+.horizon-summary-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: .9rem; }
+.horizon-entries { margin: .75rem 0 0; padding-inline-start: 1.25rem; line-height: 1.5; }
+.horizon-entries li + li { margin-top: .37rem; }
+.horizon-intro h1:focus, .horizon-detail-heading h1:focus { outline: none; }
+.horizon-entry, .horizon-card { animation: horizon-arrive .43s ease both; animation-delay: var(--arrival, 0ms); }
+.horizon-hero { --arrival: 100ms; }
+.horizon-hero .horizon-orbit { animation: horizon-arrive .48s .24s ease both; }
+.horizon-recommendations .horizon-grid { animation: horizon-arrive .44s .28s ease both; }
+.horizon-profile { --arrival: 310ms; }
+.horizon-footer { --arrival: 380ms; }
+@keyframes horizon-arrive { from { opacity: 0; translate: 0 10px; } }
+@media (hover: hover) and (pointer: fine) {
+  .career-horizon[data-still="false"] .horizon-card:hover { transform: translateY(-3px); border-color: var(--career-accent, var(--border)); }
+  .career-horizon[data-still="false"] .horizon-card:hover::before { opacity: 1; }
+}
+@media (max-width: 615px) {
+  .horizon-hero { grid-template-columns: minmax(0, 1fr); }
+  .horizon-orbit { width: min(65%, 196px); margin: -.25rem auto .7rem; }
+  .horizon-profile-content { grid-template-columns: minmax(0, 1fr); }
+}
+.career-horizon[data-still="true"] :is(.horizon-entry,.horizon-card,.horizon-orbit,.horizon-ring,.horizon-core,.horizon-grid) { animation: none; }
+:root[data-page-hidden] :is(.horizon-ring, .horizon-core) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .career-horizon :is(.horizon-entry,.horizon-card,.horizon-orbit,.horizon-ring,.horizon-core,.horizon-grid) { animation: none; }
+  .horizon-cta, .horizon-card { transition: none; }
+  .horizon-cta:is(:hover,:active) { transform: none; }
+}
+
+.horizon-card > a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.horizon-card:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+.career-horizon[data-still="false"] .horizon-profile[open] .interest-radar { animation: horizon-radar .62s ease-out both; }
+@keyframes horizon-radar { from { opacity: 0; transform: scale(.86); } }

@@ -1,5 +1,12 @@
 ﻿import { expect, test, type Page } from '@playwright/test'
 
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith('3.0')) return
+  await page.route('**/api/questionnaire', (route) => route.continue({ url: route.request().url() + '?version=geral-3' }))
+  await page.route('**/api/areas/*/questionnaire?mode=*', (route) =>
+    route.continue({ url: route.request().url().split('?')[0] }))
+})
+
 async function start(page: Page) {
   await page.goto('/')
   await page.getByLabel('Como podemos chamar você?').fill('Estudante de teste')
@@ -14,7 +21,7 @@ async function answer(page: Page, index: number, final = false) {
 test('fluxo real, edição, progresso, erro, envio único, resultados e aprofundamento múltiplo', async ({ page, request }) => {
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  const surveyResponse = await request.get('/api/questionnaire')
+  const surveyResponse = await request.get('/api/questionnaire?version=geral-3')
   expect(surveyResponse.ok()).toBeTruthy()
   const survey: { version: string; questions: { id: string; prompt: string }[] } = await surveyResponse.json()
   expect(survey.questions).toHaveLength(10)
@@ -67,9 +74,10 @@ test('fluxo real, edição, progresso, erro, envio único, resultados e aprofund
   await expect(page.getByRole('heading', { name: 'Direito', exact: true })).toHaveCount(0)
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Estudante de teste, veja seus interesses' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'O futuro é feito de escolhas.' })).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(2)
 
+  await page.getByText('Planejar aprofundamentos', { exact: true }).click()
   await page.getByRole('checkbox', { name: /Adicionar Tecnologia/ }).check()
   await page.getByRole('checkbox', { name: /Adicionar Medicina/ }).check()
   await page.getByRole('button', { name: 'Começar aprofundamento (2)' }).click()
@@ -231,7 +239,7 @@ async function finishGeneral(page: Page) {
 }
 
 async function realMaximum(request: import('@playwright/test').APIRequestContext) {
-  const survey = await (await request.get('/api/questionnaire')).json()
+  const survey = await (await request.get('/api/questionnaire?version=geral-3')).json()
   const response = await request.post('/api/evaluations', { data: {
     version: survey.version,
     answers: survey.questions.map(({ id }: { id: string }) => ({ id, value: 4 })),
@@ -305,4 +313,88 @@ test('pausa global, empate, saída durante a revelação e evidência insuficien
   await expect(reveal.getByRole('heading')).toHaveText('Há muitos caminhos para explorar')
   await reveal.getByRole('button', { name: 'Pular animação' }).click()
   await expect(page.getByText('Áreas com evidências insuficientes: Ciências exatas.')).toBeVisible()
+})
+
+test('3.0 retoma o rascunho, percorre 60 perguntas e separa desconhecimento', async ({ page }) => {
+  await start(page)
+  await expect(page.getByText('Pergunta 1 de 60')).toBeVisible()
+  await answer(page, 5)
+  await page.reload()
+  await expect(page.getByText('Pergunta 2 de 60')).toBeVisible()
+  await page.getByRole('button', { name: 'Revisar respostas' }).click()
+  await expect(page.getByRole('heading', { name: 'Revisar respostas' })).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar à avaliação' }).click()
+  for (let i = 1; i < 60; i++) {
+    await answer(page, 5, i === 59)
+    if ((i + 1) % 10 === 0 && i < 59) {
+      await page.getByRole('button', { name: 'Continuar avaliação' }).click()
+    }
+  }
+  await page.getByRole('button', { name: 'Pular animação' }).click()
+  await expect(page.getByText(/Áreas com evidências insuficientes/)).toBeVisible()
+  await page.getByText('Meu perfil de interesses RIASEC', { exact: true }).click()
+  await expect(page.getByRole('img', { name: /Realista: evidência insuficiente/ })).toBeVisible()
+})
+
+test('3.0 escolhe um curso, faz diagnóstico e persiste um plano na jornada', async ({ page }) => {
+  await page.goto('/#/jornada')
+  await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Engenharia Civil')
+  await page.getByRole('combobox', { name: 'Disciplina', exact: true }).selectOption('Matemática')
+  await expect(page.locator('.academic-survey fieldset')).toHaveCount(2)
+  await page.locator('.academic-survey fieldset').nth(0).getByText('R$ 60', { exact: true }).click()
+  await page.locator('.academic-survey fieldset').nth(1).getByText('10 + 4x', { exact: true }).click()
+  await page.getByRole('button', { name: 'Corrigir diagnóstico' }).click()
+  await expect(page.getByText('2 acertos em 2 questões.')).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Segunda', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Quarta', exact: true }).check()
+  await page.getByRole('button', { name: 'Gerar plano de estudos' }).click()
+  await expect(page.locator('.plan-list li')).toHaveCount(2)
+  await page.locator('.plan-list input').first().check()
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Graduação', exact: true })).toHaveValue('Engenharia Civil')
+  await expect(page.getByText(/1 de 2 atividades concluídas/)).toBeVisible()
+})
+
+test('Career Horizon destaca o índice real e abre detalhes acessíveis', async ({ page, request }) => {
+  const result = await realMaximum(request)
+  const tech = result.recommendations.find(({ id }) => id === 'tecnologia')!
+  const health = result.recommendations.find(({ id }) => id === 'saude')!
+  const v = { ...result, recommendations: [tech, { ...health, rank: 2 }] }
+  await page.addInitScript((profile) => sessionStorage.setItem('proficiencia:avaliacao-v2', JSON.stringify(profile)), {
+    general: { name: 'Estudante', result: v, choices: ['Nenhum interesse', 'Pouco interesse', 'Interesse moderado', 'Muito interesse', 'Interesse muito alto'] },
+    supplements: {}, queue: [],
+  })
+  await page.goto('/#/resultado')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('O futuro é feito de escolhas.')
+  await expect(page.locator('.horizon-hero .horizon-score strong span[aria-hidden]')).toHaveText(String(tech.score))
+  await expect(page.getByRole('heading', { name: 'Outras áreas recomendadas' })).toBeVisible()
+  await page.getByRole('link', { name: 'Explorar meu caminho' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tecnologia e programação')
+  await expect(page.getByText('Por que esta área apareceu?')).toBeVisible()
+  await page.getByRole('tab', { name: 'Visão geral' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Cursos superiores' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tabpanel')).toContainText('Sistemas de Informação')
+  await page.keyboard.press('End')
+  await expect(page.getByRole('link', { name: 'Abrir Minha Jornada' })).toBeVisible()
+  await page.getByRole('link', { name: 'Voltar aos resultados' }).click()
+  await expect(page.getByRole('region', { name: 'Revelação vocacional' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Explorar detalhes de Medicina e saúde' }).click()
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'saude')
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.getByRole('button', { name: 'Ativar modo escuro' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+test('Career Horizon preserva líderes empatados e o tema institucional', async ({ page, request }) => {
+  const result = await realMaximum(request)
+  await page.addInitScript((general) => sessionStorage.setItem('proficiencia:avaliacao-v2', JSON.stringify({
+    general, supplements: {}, queue: [],
+  })), { name: 'Estudante', result: { ...result, recommendations: result.recommendations.slice(0, 2) }, choices: [] })
+  await page.goto('/#/resultado')
+  await expect(page.getByRole('heading', { name: 'Maiores afinidades em empate' })).toBeVisible()
+  await expect(page.locator('.horizon-hero')).toHaveCount(0)
+  await expect(page.getByText('1º lugar · Empate')).toHaveCount(2)
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'institutional')
 })

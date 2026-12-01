@@ -1,0 +1,17 @@
+﻿import type { Trail } from './trails'
+
+export const careerContext: Record<Trail['id'], { routine: string; settings: string; study: string }> = {
+  tecnologia: { routine: 'Entender necessidades, construir ferramentas, testar e manter sistemas em equipe.', settings: 'Empresas de software, serviços públicos e equipes de tecnologia.', study: 'Lógica, matemática, leitura técnica e comunicação.' },
+  saude: { routine: 'Acompanhar pessoas, registrar informações e discutir cuidados com equipes.', settings: 'Unidades de saúde, hospitais, laboratórios e projetos comunitários.', study: 'Biologia, química, interpretação de dados e comunicação.' },
+  direito: { routine: 'Ler documentos, pesquisar normas, construir argumentos e acompanhar prazos.', settings: 'Escritórios, órgãos públicos, empresas e espaços de mediação.', study: 'Interpretação textual, redação, história e argumentação.' },
+  engenharia: { routine: 'Projetar, testar materiais ou sistemas e acompanhar a execução com atenção à segurança.', settings: 'Obras, indústrias, escritórios de projeto e laboratórios.', study: 'Matemática, física, desenho e interpretação de gráficos.' },
+  negocios: { routine: 'Analisar resultados, organizar processos e negociar recursos com equipes.', settings: 'Empresas, cooperativas, órgãos públicos e iniciativas próprias.', study: 'Matemática, comunicação, planilhas e interpretação de dados.' },
+  educacao: { routine: 'Planejar atividades, observar a aprendizagem e adaptar estratégias conforme a turma.', settings: 'Escolas, projetos sociais, formação profissional e produção de materiais.', study: 'Linguagens, ciências humanas e comunicação.' },
+  psicologia: { routine: 'Escutar, analisar contextos e discutir estratégias com respeito à confidencialidade.', settings: 'Serviços de saúde, escolas, organizações e pesquisa.', study: 'Biologia, ciências humanas, leitura e estatística.' },
+  design: { routine: 'Pesquisar necessidades, esboçar alternativas e revisar protótipos a partir de testes.', settings: 'Estúdios, equipes de produto, projetos culturais e trabalho autônomo.', study: 'Linguagem visual, geometria, história da arte e comunicação.' },
+  comunicacao: { routine: 'Pesquisar públicos, produzir conteúdo, verificar informações e analisar a resposta do público.', settings: 'Redações, agências, organizações e produção audiovisual.', study: 'Leitura, redação, argumentação e interpretação de indicadores.' },
+  humanas: { routine: 'Analisar fontes, comparar perspectivas e comunicar interpretações com base em evidências.', settings: 'Escolas, museus, arquivos, pesquisa e projetos comunitários.', study: 'História, geografia, filosofia, sociologia e redação.' },
+  exatas: { routine: 'Construir modelos, conferir hipóteses, analisar dados e explicar os resultados.', settings: 'Pesquisa, ensino, laboratórios e equipes de análise de dados.', study: 'Matemática, física, probabilidade e leitura de gráficos.' },
+  biologicas: { routine: 'Observar organismos, registrar resultados e investigar fenômenos em campo ou laboratório.', settings: 'Laboratórios, projetos de conservação, ensino e pesquisa.', study: 'Biologia, química, estatística e método científico.' },
+  agrarias: { routine: 'Avaliar recursos naturais, planejar intervenções e acompanhar resultados de produção e manejo.', settings: 'Propriedades rurais, cooperativas, pesquisa, viveiros e consultoria.', study: 'Biologia, química, matemática e geografia.' },
+}

@@ -1,6 +1,6 @@
 ﻿# Proficiência
 
-Apoio experimental à orientação vocacional para estudantes do Ensino Médio. A versão atual oferece uma avaliação geral de 10 perguntas, recomendações calculadas pela API e aprofundamentos nas 13 trilhas profissionais.
+Apoio experimental à orientação vocacional para estudantes do Ensino Médio. A versão atual oferece uma avaliação geral de 60 perguntas, recomendações calculadas pela API e aprofundamentos nas 13 trilhas profissionais.
 
 ## Executar no Windows
 
@@ -43,3 +43,5 @@ npm.cmd --prefix frontend run test:e2e
 ```
 
 Consulte a [metodologia](docs/METODOLOGIA_AVALIACAO.md), os [contratos](docs/API_AVALIACAO.md), a [arquitetura](docs/ARQUITETURA.md), a [privacidade](docs/SEGURANCA_LGPD.md) e o [roadmap](docs/ROADMAP.md).
+
+Consulte o [acompanhamento do Proficiência 3.0](docs/PROFICIENCIA_3.md) para a auditoria, metodologia, fases entregues e pendências.

@@ -11,6 +11,7 @@ class Criteria:
     direct_share: Fraction = Fraction(4, 5)
     min_direct: int = 2
     min_dimension: int = 3
+    explore_threshold: Fraction = Fraction(60)
 
 
 class RecommendationEngine:
@@ -89,27 +90,35 @@ class RecommendationEngine:
 
         ranked.sort(key=lambda area: (-area["score"], area["id"]))
         recommendations = []
+        exploration = []
+        affinities = []
         previous_score = None
         rank = 0
         for index, area in enumerate(ranked):
             exact_score = area["score"]
-            if exact_score < self.criteria.threshold:
-                break
             if exact_score != previous_score:
                 rank = index + 1
             previous_score = exact_score
-            recommendations.append({**area, "rank": rank, "score": float(exact_score),
-                                    "direct_score": float(area["direct_score"]),
-                                    "profile_score": float(area["profile_score"])})
+            band = ("muito-alta" if exact_score >= 90 else "alta" if exact_score >= self.criteria.threshold
+                    else "aprofundamento" if exact_score >= self.criteria.explore_threshold
+                    else "moderado" if exact_score >= 40 else "baixo")
+            affinity = {"id": area["id"], "score": float(exact_score), "band": band}
+            affinities.append(affinity)
+            if exact_score >= self.criteria.threshold:
+                recommendations.append({**area, **affinity, "rank": rank,
+                                        "direct_score": float(area["direct_score"]),
+                                        "profile_score": float(area["profile_score"])})
+            elif exact_score >= self.criteria.explore_threshold:
+                exploration.append(affinity)
 
         return {
             "dimensions": [{**item, "score": float(item["score"]) if item["score"] is not None else None}
                            for item in dimensions.values()],
             "recommendations": recommendations,
+            "exploration": exploration,
+            "affinities": affinities,
             "insufficient": sorted(insufficient),
             "threshold": float(self.criteria.threshold),
             "answered": len(answered),
             "total": len(self.questions),
         }
-
-

@@ -1,10 +1,10 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChartColumn, Compass, House, Menu, Moon, Pause, Play, Sun, X } from 'lucide-react'
+import { BookOpen, ChartColumn, Compass, GraduationCap, House, Menu, Moon, Pause, Play, Sun, X } from 'lucide-react'
 import { domMax, LazyMotion, MotionConfig, useReducedMotion } from 'motion/react'
 import * as m from 'motion/react-m'
 import { AnimatedButton } from './visuals'
 
-export type PageSection = 'home' | 'trails' | 'result' | 'assessment'
+export type PageSection = 'home' | 'trails' | 'result' | 'assessment' | 'journey'
 
 export function Navbar({ active, hasResult, dark, paused, route, onTheme, onPause }: {
   active: PageSection
@@ -30,6 +30,7 @@ export function Navbar({ active, hasResult, dark, paused, route, onTheme, onPaus
   const links = [
     { id: 'home', label: 'Início', href: '#', Icon: House },
     { id: 'trails', label: 'Trilhas profissionais', href: '#/trilhas', Icon: BookOpen },
+    { id: 'journey', label: 'Minha Jornada', href: '#/jornada', Icon: GraduationCap },
     ...(hasResult ? [{ id: 'result', label: 'Meu resultado', href: '#/resultado', Icon: ChartColumn }] : []),
   ]
 
@@ -72,4 +73,3 @@ export function Navbar({ active, hasResult, dark, paused, route, onTheme, onPaus
     </m.header>
   </MotionConfig></LazyMotion>
 }
-

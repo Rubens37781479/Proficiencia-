@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Compass, Search, CircleCheck, ChevronRight } from 'lucide-react'
+import { Compass, Search, ChevronRight } from 'lucide-react'
 import { trails, type Trail } from './trails'
 import { careerDetails } from './career-details'
 import { api, isGeneralResult, isSupplementResult, type AreaMetadata, type GeneralResult, type SupplementResult } from './assessment-api'
@@ -9,9 +9,14 @@ import { Assessment } from './assessment'
 import { AnimatedBackground, AnimatedButton, GlassCard } from './visuals'
 import { careerTheme, themeStyle } from './career-themes'
 import { Navbar, type PageSection } from './navbar'
-import { useReducedMotion } from 'motion/react'
+import { domMax, LazyMotion, LayoutGroup, MotionConfig, useReducedMotion } from 'motion/react'
 import { CareerRevealAnimation } from './career-reveal'
+import { AcademicJourney } from './academic-journey'
+import { CareerPractice } from './career-practice'
+import { CareerHorizon, IndexBar } from './career-horizon'
+import { HorizonDetails } from './horizon-details'
 import './style.css'
+import './career-horizon.css'
 
 type Session = {
   general?: { name: string; result: GeneralResult; choices: string[] }
@@ -72,19 +77,6 @@ function TrailContent({ trail, metadata }: { trail: Trail; metadata?: AreaMetada
   </div>
 }
 
-function IndexBar({ label, score }: { label: string; score: number | null }) {
-  const display = score === null ? 'Evidência insuficiente'
-    : score.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' / 100'
-
-  return <div className="index">
-    <div className="progress-caption"><span>{label}</span><strong>{display}</strong></div>
-    {score !== null && <div className="progress-track index-track" role="meter" aria-label={label}
-      aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-valuetext={display}>
-      <span className="progress-fill index-fill" style={{ '--index': score / 100 } as CSSProperties} />
-    </div>}
-  </div>
-}
-
 function App() {
   const [route, setRoute] = useState(location.hash)
   const [revealPhase, setRevealPhase] = useState<"opening" | "wave">()
@@ -93,24 +85,30 @@ function App() {
   const reducedMotion = useReducedMotion()
   const [query, setQuery] = useState('')
   const [session, setSession] = useState(loadSession)
-  const [name, setName] = useState(() => session.general?.name ?? '')
+  const [name, setName] = useState(() => {
+    try { return sessionStorage.getItem('proficiencia:rascunho-nome') ?? session.general?.name ?? '' }
+    catch { return session.general?.name ?? '' }
+  })
   const [selection, setSelection] = useState<string[]>([])
   const [metadata, setMetadata] = useState<Record<string, AreaMetadata>>({})
   const [dark, setDark] = useState(() => localStorage.getItem('proficiencia:tema') === 'escuro')
   const [paused, setPaused] = useState(() => localStorage.getItem('proficiencia:animacoes') === 'pausadas')
   const heading = useRef<HTMLHeadingElement>(null)
+  const resultScroll = useRef<number>(0)
 
   const trail = trails.find((item) => route === '#/trilhas/' + item.id)
   const supplementTrail = trails.find((item) => route === '#/aprofundar/' + item.id)
   const supplementResultTrail = trails.find((item) => route === '#/aprofundamento/' + item.id)
   const supplement = supplementResultTrail && session.supplements[supplementResultTrail.id]
-  const general = route === '#/resultado' ? session.general : undefined
+  const resultRoute = route === '#/resultado' || route.startsWith('#/resultado/')
+  const general = resultRoute ? session.general : undefined
   const showCatalog = route === '#/trilhas'
   const showQuestions = route === '#/questionario' && name.trim().length > 0
-  const section: PageSection = trail || showCatalog ? 'trails'
+  const showJourney = route === '#/jornada'
+  const section: PageSection = showJourney ? 'journey' : trail || showCatalog ? 'trails'
     : general || supplement ? 'result'
     : showQuestions || supplementTrail ? 'assessment' : 'home'
-  const missingResult = (route === '#/resultado' && !general) || (!!supplementResultTrail && !supplement)
+  const missingResult = (resultRoute && !general) || (!!supplementResultTrail && !supplement)
   const visible = trails.filter((item) => normalize([item.name, ...item.courses].join(' ')).includes(normalize(query.trim())))
   const nextArea = trails.find(({ id }) => id === session.queue[0])
   const recommendations = general?.result.recommendations.flatMap((item) => {
@@ -118,12 +116,13 @@ function App() {
     return recommended ? [{ ...item, trail: recommended }] : []
   }) ?? []
   const leaders = recommendations.filter(({ rank }) => rank === 1)
-  const tiedFirst = leaders.length > 1
+  const resultDetail = route.startsWith('#/resultado/')
+    ? recommendations.find(({ id }) => route === '#/resultado/' + id) : undefined
   const revealing = !!general && !!revealPhase
   const simplified = paused || reducedMotion === true
   const resultTheme = leaders.length === 1 && (!revealing || simplified || revealPhase === 'wave')
     ? leaders[0].id : undefined
-  const pageTheme = careerTheme(trail?.id ?? supplementTrail?.id ?? (supplement ? supplementResultTrail?.id : resultTheme))
+  const pageTheme = careerTheme(resultDetail?.id ?? trail?.id ?? supplementTrail?.id ?? (supplement ? supplementResultTrail?.id : resultTheme))
 
   useEffect(() => {
     const update = () => {
@@ -161,10 +160,10 @@ function App() {
   }, [trail, general])
 
   useEffect(() => {
-    document.title = (trail?.name ?? supplementTrail?.name ?? 'Explore carreiras') + ' | Proficiência'
-    window.scrollTo(0, 0)
+    document.title = (resultDetail?.trail.name ?? trail?.name ?? supplementTrail?.name ?? 'Explore carreiras') + ' | Proficiência'
+    window.scrollTo(0, route === '#/resultado' && !revealing ? resultScroll.current : 0)
     heading.current?.focus({ preventScroll: true })
-  }, [route, trail, supplementTrail, revealing])
+  }, [route, trail, supplementTrail, revealing, resultDetail?.id, resultDetail?.trail.name])
 
   useEffect(() => {
     const sync = () => document.documentElement.toggleAttribute('data-page-hidden', document.hidden)
@@ -186,12 +185,14 @@ function App() {
     event.preventDefault()
     if (!name.trim()) return
     setName(name.trim())
+    try { sessionStorage.setItem("proficiencia:rascunho-nome", name.trim()) } catch { /* Optional draft. */ }
     setSession({ supplements: {}, queue: [] })
     setSelection([])
     location.hash = '/questionario'
   }
 
   function completeGeneral(result: GeneralResult, choices: string[]) {
+    resultScroll.current = 0
     setRevealPhase("opening")
     setSession((current) => ({ ...current, general: { name: name.trim(), result, choices } }))
     location.hash = '/resultado'
@@ -218,6 +219,11 @@ function App() {
   }
 
   function forget() {
+    try {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith('proficiencia:rascunho')) sessionStorage.removeItem(key)
+      }
+    } catch { /* Optional draft. */ }
     setName('')
     setSelection([])
     setSession({ supplements: {}, queue: [] })
@@ -225,13 +231,13 @@ function App() {
   }
 
   return <div className="app-shell" data-animations-paused={paused} data-career-theme={pageTheme?.id ?? 'institutional'} style={themeStyle(pageTheme, dark)}>
-    <AnimatedBackground paused={paused} theme={pageTheme} dark={dark}
-      dimmed={revealing && !simplified && revealPhase === "opening"} wave={revealing && !simplified && revealPhase === "wave"} />
+    <AnimatedBackground paused={paused} theme={pageTheme} dark={dark} richer={!!general}
+      dimmed={revealing && !simplified && revealPhase === "opening"} wave={!simplified && ((revealing && revealPhase === "wave") || !!resultDetail || !!trail)} />
     <Navbar active={section} hasResult={!!session.general} dark={dark} paused={paused}
       route={route} onTheme={() => setDark(!dark)} onPause={toggleAnimations} />
     <main className={'scene' + (showQuestions || supplementTrail ? ' scene-questionnaire' : '')}>
       <div className="container scene-content">
-        {revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
+        {showJourney ? <AcademicJourney vocational={session.general?.result} dark={dark} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
           onWave={beginWave} onComplete={finishReveal} /> : trail ? <div className="career-page" key={trail.id}>
           <nav className="breadcrumbs" aria-label="Caminho da área profissional">
             <ol>
@@ -249,9 +255,12 @@ function App() {
             {session.supplements[trail.id] && <a className="secondary action-link" href={'#/aprofundamento/' + trail.id}>Ver meu aprofundamento</a>}
           </div>
           <TrailContent trail={trail} metadata={metadata[trail.id]} />
+          <CareerPractice key={trail.id} trail={trail} />
         </div> : showQuestions || supplementTrail ? <Assessment
           key={supplementTrail?.id ?? 'general'}
           area={supplementTrail}
+          mode={supplementTrail ? (session.general?.result.recommendations.some(({ id, band }) =>
+            id === supplementTrail.id && band === 'muito-alta') ? 'foco' : 'breve') : undefined}
           name={supplementTrail ? session.general?.name ?? '' : name}
           onGeneral={completeGeneral}
           onSupplement={completeSupplement}
@@ -272,63 +281,13 @@ function App() {
             {session.general && <a className="secondary action-link" href="#/resultado">Voltar ao resultado geral</a>}
             <a className="secondary action-link" href="#/trilhas">Explorar outras áreas profissionais</a>
           </div>
-        </> : general ? <>
-          <section className="banner intro">
-            <div className="copy">
-              <div className="completion"><CircleCheck aria-hidden="true" size={23} /><span>Avaliação geral concluída</span></div>
-              <h1 ref={heading} tabIndex={-1}>{general.name}, veja seus interesses</h1>
-              <p>Os índices refletem os interesses que você declarou nas atividades. A avaliação de habilidades práticas fica para uma etapa futura.</p>
-            </div>
-          </section>
-          <section className="highlights" aria-labelledby="recommendations">
-            <h2 id="recommendations">Áreas recomendadas para você</h2>
-            {recommendations.length ? <>
-              <p className="question-help">Áreas com índice a partir de {general.result.threshold.toLocaleString('pt-BR')} / 100.</p>
-              {recommendations.map(({ trail: item, rank, score, evidence, dimensions, direct_score, profile_score }) => <article className={rank === 1 ? "highlight reveal-result top-recommendation" : "highlight reveal-result"} key={item.id} style={themeStyle(careerTheme(item.id), dark)}>
-                <div className="banner detail">
-                  <TrailArt trail={item} />
-                  <div className="copy">
-                    <p className="rank-label">{rank === 1 ? (tiedFirst ? 'Empate na maior afinidade' : 'Maior afinidade') : rank + 'º lugar no ranking'}</p>
-                    <h3>{item.name}</h3><p>{item.summary}</p>
-                  </div>
-                </div>
-                <GlassCard className="recommendation-reason">
-                  <IndexBar label="Índice de interesse" score={score} />
-                  <h4>Por que esta área apareceu?</h4>
-                  <p>O cálculo considera suas respostas sobre a área e as dimensões RIASEC relacionadas: {dimensions.map((id) =>
-                    general.result.dimensions.find((dimension) => dimension.id === id)?.label ?? id).join(', ')}.</p>
-                  <p>Atividades da área: {direct_score.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} / 100. Perfil relacionado: {profile_score.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} / 100.</p>
-                  <ul>{evidence.map(({ id, prompt, value }) => <li key={id}>{prompt} <strong>{general.choices[value]}</strong></li>)}</ul>
-                </GlassCard>
-                <TrailContent trail={item} metadata={metadata[item.id]} />
-                  <div className="result-actions">
-                    <a className="primary action-link" href={'#/aprofundar/' + item.id}>Aprofundar em {item.name}</a>
-                    {session.supplements[item.id] && <a className="secondary action-link" href={'#/aprofundamento/' + item.id}>Ver aprofundamento</a>}
-                    <label className="selection"><input type="checkbox" checked={selection.includes(item.id)} onChange={(event) => toggleSelection(item.id, event.target.checked)} /> Adicionar {item.name} à seleção de aprofundamento</label>
-                  </div>
-              </article>)}
-            </> : <GlassCard className="recommendation-reason">
-              <p>Nenhuma área atingiu o limite experimental nesta avaliação. Você pode explorar as trilhas com calma ou responder a um aprofundamento sobre alguma atividade que despertou sua curiosidade.</p>
-            </GlassCard>}
-            {!!general.result.insufficient.length && <p className="question-help">Áreas com evidências insuficientes: {trails.filter(({ id }) =>
-              general.result.insufficient.includes(id)).map(({ name: label }) => label).join(', ')}.</p>}
-          </section>
-          <GlassCard className="dimension-panel">
-            <h2>Seu perfil de interesses RIASEC</h2>
-            <div className="dimensions">
-              {general.result.dimensions.map(({ id, label, score }) => <IndexBar key={id} label={label} score={score} />)}
-            </div>
-          </GlassCard>
-          <div className="result-actions">
-            {!!selection.length && <AnimatedButton type="button" className="primary" onClick={startSelection}>
-              Começar aprofundamento ({selection.length})
-            </AnimatedButton>}
-            {nextArea && <a className="primary action-link" href={'#/aprofundar/' + nextArea.id}>Continuar em {nextArea.name}</a>}
-            <a className="secondary action-link" href="#/trilhas">Explorar outras áreas profissionais</a>
-            <a className="secondary action-link" href="#">Reavaliar meus interesses</a>
-            <AnimatedButton className="secondary" type="button" onClick={forget}>Apagar resultados desta aba</AnimatedButton>
-          </div>
-        </> : showCatalog ? <>
+        </> : general && resultDetail ? <HorizonDetails key={resultDetail.id} item={resultDetail} result={general.result}
+          choices={general.choices} metadata={metadata[resultDetail.id]} heading={heading}
+          still={simplified} supplement={!!session.supplements[resultDetail.id]} />
+        : general ? <CareerHorizon result={general.result} items={recommendations} heading={heading}
+          dark={dark} still={simplified} selection={selection} nextArea={nextArea}
+          onToggle={toggleSelection} onStart={startSelection} onForget={forget}
+          onOpen={() => { resultScroll.current = window.scrollY }} /> : showCatalog ? <>
           <section className="banner intro">
             <Compass className="hero-icon" aria-hidden="true" strokeWidth={0.65} />
             <div className="copy"><h1 ref={heading} tabIndex={-1}>Explore caminhos profissionais</h1><p>Conheça áreas de atuação e descubra cursos que combinam com o que você gosta de fazer.</p></div>
@@ -364,6 +323,7 @@ function App() {
               <AnimatedButton className="primary" type="submit" disabled={!name.trim()}>Começar questionário</AnimatedButton>
             </form>
             <a href="#/trilhas">Explorar trilhas</a>
+            <p><a href="#/jornada">Minha Jornada</a></p>
             {!session.general && !!Object.keys(session.supplements).length &&
               <div className="result-actions"><AnimatedButton className="secondary" type="button" onClick={forget}>Apagar resultados desta aba</AnimatedButton></div>}
           </GlassCard>
@@ -373,4 +333,8 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  <LazyMotion features={domMax} strict><MotionConfig reducedMotion="user"><LayoutGroup id="career-horizon">
+    <App />
+  </LayoutGroup></MotionConfig></LazyMotion>,
+)

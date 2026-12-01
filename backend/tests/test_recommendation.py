@@ -89,7 +89,7 @@ def test_api_rejects_invalid_answers(answers):
 
 
 def test_general_api_contract_and_repeat_submission():
-    survey = client.get("/api/questionnaire").json()
+    survey = client.get("/api/questionnaire", params={"version": "geral-3"}).json()
     payload = {"version": survey["version"], "answers": [
         {"id": q["id"], "value": 4 if q["id"] in {"inicio-2", "inicio-4"} else 0}
         for q in survey["questions"]
@@ -169,3 +169,27 @@ def test_legacy_questionnaire_submissions_keep_their_original_version():
     assert response.json()["version"] == "geral-2"
     assert response.json()["total"] == 39
     assert response.json()["recommendations"][0]["id"] == "tecnologia"
+
+
+def test_v4_coverage_unknown_and_exploration_bands():
+    from app.vocational_bank import QUESTIONS_60
+    survey = client.get("/api/questionnaire").json()
+    assert survey["version"] == "geral-4" and len(survey["questions"]) == 60
+    assert set(Counter(q["category"] for q in survey["questions"]).values()) == {10}
+    assert set(Counter(area for q in QUESTIONS_60 for area in q.areas).values()) == {4, 5}
+    assert len(survey["choices"]) == 6
+    def run(values):
+        response = client.post("/api/evaluations", json={"version": survey["version"], "answers": [
+            {"id": q["id"], "value": values(i)} for i, q in enumerate(survey["questions"])
+        ]})
+        assert response.status_code == 200
+        return response.json()
+    assert len(run(lambda _: 4)["recommendations"]) == 13
+    assert len(run(lambda _: 3)["recommendations"]) == 13
+    assert run(lambda _: 2)["recommendations"] == []
+    unknown = run(lambda _: 5)
+    assert len(unknown["insufficient"]) == 13
+    assert unknown["answered"] == 0 and unknown["unknown"] == 60
+    mixed = run(lambda i: 2 if i % 3 == 0 else 3)
+    assert mixed["exploration"]
+    assert all(60 <= area["score"] < 75 for area in mixed["exploration"])

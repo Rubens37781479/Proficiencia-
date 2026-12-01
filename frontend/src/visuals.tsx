@@ -10,10 +10,12 @@ const groups = trails.map((trail) => careerTheme(trail.id)?.icons ?? trail.icons
 const institutionalIcons = Array.from({ length: Math.max(...groups.map((icons) => icons.length)) },
   (_, round) => groups.map((icons) => icons[round % icons.length])).flat()
 
-export const FloatingCareerIcons = memo(function FloatingCareerIcons({ icons = institutionalIcons }: {
+export const FloatingCareerIcons = memo(function FloatingCareerIcons({ icons = institutionalIcons, richer }: {
   icons?: CareerThemeConfig['icons']
+  richer?: boolean
 }) {
-  const count = useParticleCount()
+  const baseCount = useParticleCount()
+  const count = richer && baseCount >= 70 ? Math.min(152, baseCount + 8) : baseCount
   return <div className="floating-items" aria-hidden="true">
     {Array.from({ length: count }, (_, index) => {
       const Icon = icons[(index + (icons === institutionalIcons ? 0 : Math.floor(index / icons.length))) % icons.length]
@@ -32,10 +34,10 @@ export function AuroraBackground() {
   </div>
 }
 
-export function AnimatedBackground({ paused, theme, dark, dimmed, wave }: {
-  paused: boolean; theme?: CareerThemeConfig; dark: boolean; dimmed?: boolean; wave?: boolean
+export function AnimatedBackground({ paused, theme, dark, dimmed, wave, richer }: {
+  paused: boolean; theme?: CareerThemeConfig; dark: boolean; dimmed?: boolean; wave?: boolean; richer?: boolean
 }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion() || paused
   return <div className="scene-backdrop" data-paused={paused} data-dimmed={dimmed} aria-hidden="true">
     <div className="scene-viewport">
       <LazyMotion features={domAnimation} strict>
@@ -55,7 +57,7 @@ export function AnimatedBackground({ paused, theme, dark, dimmed, wave }: {
           <m.div className="scene-icons" key={theme?.id ?? 'institutional'}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduced ? 0 : .3 }}>
-            <FloatingCareerIcons icons={theme?.icons} />
+            <FloatingCareerIcons icons={theme?.icons} richer={richer} />
           </m.div>
         </AnimatePresence>
       </LazyMotion>
