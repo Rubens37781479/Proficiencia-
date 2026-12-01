@@ -2,6 +2,7 @@
 import type { CSSProperties, RefObject } from 'react'
 import { ArrowUpRight, Compass } from 'lucide-react'
 import * as m from 'motion/react-m'
+import { revealSymbolLayout } from './career-impact-timing'
 import { careerTheme, themeStyle } from './career-themes'
 import { InterestRadar } from './interest-radar'
 import type { GeneralResult, Recommendation } from './assessment-api'
@@ -41,13 +42,14 @@ export function InterestCounter({ score, still }: { score: number; still: boolea
   return <><span aria-hidden="true">{formatIndex(still ? score : value)}</span><span className="horizon-sr">{formatIndex(score)}</span></>
 }
 
-export function CareerOrbit({ trail }: { trail: Trail }) {
+export function CareerOrbit({ trail, transfer = false }: { trail: Trail; transfer?: boolean }) {
   const Icon = trail.icons[0]
   return <div className="horizon-orbit" aria-hidden="true">
     <div className="horizon-ring ring-outer"><i /><i /></div>
     <div className="horizon-ring ring-middle"><i /></div>
     <div className="horizon-ring ring-inner"><i /></div>
-    <span className="horizon-core"><Icon strokeWidth={1.2} /></span>
+    <m.span className="horizon-core" layoutId={transfer ? revealSymbolLayout(trail.id) : undefined}
+      transition={{ layout: { type: 'spring', stiffness: 230, damping: 26 } }}><Icon strokeWidth={1.2} /></m.span>
   </div>
 }
 
@@ -103,7 +105,7 @@ export function CareerHorizon({ result, items, heading, dark, still, selection, 
           <p className="horizon-score-label">Índice de interesse</p>
           <a className="horizon-cta" href={'#/resultado/' + hero.id} onClick={onOpen}>Explorar meu caminho <ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
-        <CareerOrbit trail={hero.trail} />
+        <CareerOrbit trail={hero.trail} transfer={!still} />
       </m.article> : leaders.length > 1 && <>
         <h3 className="horizon-subtitle">Maiores afinidades em empate</h3>
         <div className="horizon-grid">{leaders.map(compact)}</div>

@@ -38,9 +38,9 @@
   .journey-dashboard[data-still="false"] .journey-card { animation: horizon-arrive .46s ease both; }
   .journey-dashboard[data-still="false"] .journey-university[open] > :not(summary) { animation: horizon-arrive .22s ease both; }
 }
-.journey-dashboard[data-still="true"] :is(.horizon-entry, .horizon-orbit, .horizon-ring, .horizon-core, .index-fill) { animation: none; }
+.journey-dashboard[data-still="true"] :is(.horizon-entry, .horizon-orbit, .horizon-ring, .horizon-core svg, .index-fill) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .journey-dashboard :is(.horizon-entry, .horizon-orbit, .horizon-ring, .horizon-core, .index-fill) { animation: none; }
+  .journey-dashboard :is(.horizon-entry, .horizon-orbit, .horizon-ring, .horizon-core svg, .index-fill) { animation: none; }
 }
 @media print {
   .journey-dashboard > details > summary { display: none; }

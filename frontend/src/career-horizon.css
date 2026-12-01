@@ -55,9 +55,8 @@
 .horizon-core {
   width: 35%; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid #ffffff66; border-radius: 32%;
   background: linear-gradient(145deg, #ffffff32, #ffffff0a); box-shadow: 0 0 40px #9bd5ff32;
-  animation: horizon-float 4.5s ease-in-out infinite;
 }
-.horizon-core svg { width: 58%; height: 58%; }
+.horizon-core svg { width: 58%; height: 58%; animation: horizon-float 4.5s ease-in-out infinite; }
 @keyframes horizon-orbit-spin { to { transform: rotate(360deg); } }
 @keyframes horizon-float { 50% { transform: translateY(-8px); } }
 
@@ -130,10 +129,10 @@
   .horizon-orbit { width: min(65%, 196px); margin: -.25rem auto .7rem; }
   .horizon-profile-content { grid-template-columns: minmax(0, 1fr); }
 }
-.career-horizon[data-still="true"] :is(.horizon-entry,.horizon-card,.horizon-orbit,.horizon-ring,.horizon-core,.horizon-grid) { animation: none; }
-:root[data-page-hidden] :is(.horizon-ring, .horizon-core) { animation-play-state: paused; }
+.career-horizon[data-still="true"] :is(.horizon-entry,.horizon-card,.horizon-orbit,.horizon-ring,.horizon-core svg,.horizon-grid) { animation: none; }
+:root[data-page-hidden] :is(.horizon-ring, .horizon-core svg) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .career-horizon :is(.horizon-entry,.horizon-card,.horizon-orbit,.horizon-ring,.horizon-core,.horizon-grid) { animation: none; }
+  .career-horizon :is(.horizon-entry,.horizon-card,.horizon-orbit,.horizon-ring,.horizon-core svg,.horizon-grid) { animation: none; }
   .horizon-cta, .horizon-card { transition: none; }
   .horizon-cta:is(:hover,:active) { transform: none; }
 }

@@ -308,56 +308,6 @@ html { scroll-padding-top: calc(var(--header-height) + 1.3rem); }
 .scene-backdrop[data-dimmed="true"] .floating-items { opacity: .38; }
 .floating-items { transition: opacity .35s ease; }
 :root[data-page-hidden] :is(.floating-item, .aurora span) { animation-play-state: paused; }
-.career-reveal {
-  position: fixed; inset: 0; z-index: 4; display: grid; place-items: center;
-  padding: 88px 1rem 75px; text-align: center; isolation: isolate;
-}
-.reveal-mark, .reveal-outcome { position: relative; z-index: 2; }
-.reveal-mark .mark {
-  width: 73px; height: 73px; margin: 0 auto 1rem; border-radius: 25px;
-  box-shadow: 0 0 64px color-mix(in srgb, var(--ambient-ink) 26%, transparent);
-}
-.career-reveal h1 { font-size: clamp(1.35rem, 4.2vw, 2.65rem); }
-.reveal-orbit { position: absolute; inset: 0; transform-origin: 50% 50%; pointer-events: none;
-  animation: orbit-spin var(--orbit-duration) var(--orbit-delay) cubic-bezier(.55,.06,.9,.7) both; }
-.reveal-orbit [data-orbit-icon] {
-  --radius: clamp(108px, 23vmin, 225px);
-  position: absolute; top: calc(50% - 20px); left: calc(50% - 20px); display: grid; place-items: center;
-  width: 40px; height: 40px; border-radius: 13px; background: var(--glass);
-  border: 1px solid var(--edge); box-shadow: 0 0 14px color-mix(in srgb, currentColor 20%, transparent);
-  animation: orbit-converge var(--orbit-duration) var(--orbit-delay) both;
-}
-@keyframes orbit-spin { from { transform: rotate(-32deg); } to { transform: rotate(205deg); } }
-@keyframes orbit-converge {
-  from { opacity: 0; transform: rotate(var(--turn)) translateX(calc(var(--radius) * .72)) rotate(calc(-1 * var(--turn))) scale(.72); }
-  23%, 64% { opacity: 1; transform: rotate(var(--turn)) translateX(var(--radius)) rotate(calc(-1 * var(--turn))); }
-  to { opacity: 0; transform: rotate(var(--turn)) translateX(0) rotate(calc(-1 * var(--turn))) scale(.35); }
-}
-.career-burst { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.reveal-pulse {
-  position: absolute; top: 50%; left: 50%; width: 92px; aspect-ratio: 1;
-  border-radius: 50%; border: 1px solid var(--ambient-ink);
-  background: radial-gradient(circle, color-mix(in srgb, var(--ambient-ink) 24%, transparent), transparent 70%);
-  animation: reveal-pulse .92s ease-out both;
-}
-@keyframes reveal-pulse {
-  from { opacity: .6; transform: translate(-50%, -50%) scale(.7); }
-  to { opacity: 0; transform: translate(-50%, -50%) scale(6); }
-}
-.reveal-outcome {
-  width: min(100%, 740px); max-height: min(65svh, 540px); overflow-y: auto; overscroll-behavior: contain;
-  padding: clamp(1rem, 3.4vw, 2rem); border: 1px solid var(--edge); border-radius: 23px;
-  background: var(--glass); box-shadow: var(--shadow);
-}
-.reveal-outcome p { margin-top: 1rem; line-height: 1.5; }
-.reveal-leaders { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; list-style: none; padding: 0; margin: 1.15rem 0 0; }
-.reveal-leaders li {
-  display: grid; justify-items: center; gap: .35rem; width: min(100%, 210px);
-  border-radius: 14px; padding: .7rem; background: var(--surface); border: 1px solid var(--border);
-}
-.reveal-leaders li:only-child { width: min(100%, 365px); }
-.reveal-emblem { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; background: var(--selected); }
-.reveal-skip { position: absolute; z-index: 3; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); white-space: nowrap; cursor: pointer; }
 .reveal-result > * { animation: career-entry .36s ease-out both; }
 .reveal-result > :nth-child(2) { animation-delay: .1s; }
 .reveal-result > :nth-child(3) { animation-delay: .18s; }
@@ -370,9 +320,7 @@ html { scroll-padding-top: calc(var(--header-height) + 1.3rem); }
   .floating-items, .scene-icons { transition: none; }
 }
 
-.reveal-status { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
-  .reveal-mark { animation: career-entry .28s ease-out both; }
   .app-shell[data-animations-paused="false"] .reveal-result .courses { animation: career-entry .35s ease-out both; }
   .reveal-result .courses:nth-child(1) { animation-delay: .22s; }
   .reveal-result .courses:nth-child(2) { animation-delay: .28s; }

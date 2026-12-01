@@ -280,7 +280,13 @@ test('a revelação completa usa órbita, Canvas e onda antes do resultado', asy
   await finishGeneral(page)
   await expect(page.locator('[data-orbit-icon]')).toHaveCount(13)
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'institutional')
-  await expect(page.locator('canvas.career-burst')).toBeAttached()
+  const scene = page.getByRole('region', { name: 'Revelação vocacional' })
+  await expect(scene).toHaveAttribute('data-stage', 'converge', { timeout: 5000 })
+  await expect(scene.getByRole('heading')).toHaveText('Seu futuro está tomando forma...')
+  await expect(scene).toHaveAttribute('data-stage', 'retreat')
+  await expect(scene).toHaveAttribute('data-stage', 'approach')
+  await expect(page.locator('canvas.career-burst')).toBeAttached({ timeout: 8000 })
+  await expect(page.locator('.impact-shockwaves i')).toHaveCount(3)
   await expect(page.getByRole('heading', { name: 'Sua maior afinidade profissional' })).toBeVisible()
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'saude')
   await expect(page.locator('.scene-layer[data-theme-layer="saude"]')).toBeAttached()
@@ -416,7 +422,7 @@ test('Career Horizon preserva líderes empatados e o tema institucional', async 
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'institutional')
 })
 
-test('Jornada troca de afinidade e distingue catálogo indisponível de resultado vazio', async ({ page, request }) => {
+test('Jornada troca de afinidade e distingue lista parcial de resultado vazio', async ({ page, request }) => {
   const result = await realMaximum(request)
   const psychology = result.recommendations.find(({ id }) => id === 'psicologia')!
   const law = result.recommendations.find(({ id }) => id === 'direito')!
@@ -436,7 +442,8 @@ test('Jornada troca de afinidade e distingue catálogo indisponível de resultad
   await expect(page.getByRole('meter', { name: 'Matemática e suas Tecnologias' })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Psicologia')
   await expect(page.getByRole('heading', { name: 'Onde estudar Psicologia?' })).toBeVisible()
-  await expect(page.getByText(/catálogo oficial ainda não está disponível/)).toBeVisible()
+  await expect(page.getByText(/Lista parcial/)).toBeVisible()
+  await expect(page.locator('.journey-university')).toContainText('UFMG')
   await page.getByRole('combobox', { name: 'Área profissional' }).selectOption('direito')
   await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Direito')
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'direito')

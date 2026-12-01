@@ -1,0 +1,119 @@
+﻿.impact-reveal {
+  position: fixed; inset: 0; z-index: 4; isolation: isolate; overflow: clip;
+  --impact-icon-size: clamp(80px, 15vmin, 145px);
+  --impact-radius: clamp(87px, 26vmin, 230px);
+}
+.impact-main { position: absolute; inset: 0; z-index: 2; text-align: center; pointer-events: none; }
+.impact-depth {
+  position: absolute; inset: 0; display: grid; place-items: center; perspective: 650px;
+  color: var(--accent-text); transform-style: preserve-3d;
+}
+.impact-transfer, .impact-motion {
+  display: grid; width: var(--impact-icon-size); aspect-ratio: 1; place-items: center; transform-style: preserve-3d;
+}
+.impact-motion { position: relative; animation: impact-hover 3s ease-in-out infinite; }
+.impact-icon { position: absolute; inset: 0; display: grid; place-items: center; }
+.impact-icon svg {
+  width: 100%; height: 100%;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, currentColor 50%, transparent));
+}
+.impact-copy {
+  position: absolute; inset-inline: max(1rem, calc((100% - 750px) / 2));
+  top: calc(50% + var(--impact-icon-size) / 2 + clamp(1.8rem, 4vh, 3rem));
+  text-wrap: balance;
+}
+.impact-copy h1 { font-size: clamp(1.45rem, 4.5vmin, 2.7rem); letter-spacing: -.045em; }
+.impact-copy p { margin: .85rem auto; max-width: 48ch; line-height: 1.6; }
+.impact-main:not(:has(.impact-depth)) .impact-copy { top: 25%; max-height: min(61svh, 510px); overflow-y: auto; pointer-events: auto; }
+.impact-leaders {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 1.6rem;
+  list-style: none; padding: 0; margin: .95rem 0 0;
+}
+.impact-leaders li { display: grid; justify-items: center; gap: .27rem; width: min(100%, 180px); }
+.impact-leaders strong { line-height: 1.1; font-size: clamp(.95rem, 3vmin, 1.18rem); }
+.impact-leaders li > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.impact-single li { width: auto; }
+.impact-single strong { font-size: clamp(1.33rem, 4vmin, 2.3rem); letter-spacing: -.04em; }
+.impact-orbit { position: absolute; inset: 0; animation: impact-spin 16s linear infinite; pointer-events: none; }
+.impact-orbit [data-orbit-icon] {
+  position: absolute; top: calc(50% - 15px); left: calc(50% - 15px); width: 30px; height: 30px;
+  display: grid; place-items: center; opacity: .78;
+  transform: rotate(var(--turn)) translateX(var(--impact-radius)) rotate(calc(-1 * var(--turn))) scale(var(--orbit-scale));
+  transition: transform var(--impact-converge) cubic-bezier(.45,.06,.72,.89), opacity var(--impact-converge) ease-in;
+}
+.impact-orbit svg { filter: drop-shadow(0 0 9px color-mix(in srgb, currentColor 55%, transparent)); }
+.impact-orbit [data-orbit-icon]::before {
+  content: ''; position: absolute; width: 1px; height: 18px; bottom: 80%; left: 48%;
+  background: linear-gradient(transparent, currentColor); opacity: .23;
+}
+.impact-reveal:is([data-stage="converge"], [data-stage="retreat"], [data-stage="approach"], [data-stage="burst"], [data-stage="result"]) [data-orbit-icon] {
+  transform: rotate(var(--turn)) translateX(4px) scale(.15); opacity: 0;
+}
+.impact-ambient, .impact-perspective { position: absolute; inset: 0; pointer-events: none; }
+.impact-ambient {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--ambient-ink) 14%, transparent), transparent 46%);
+  opacity: .4; transform: scale(1); transition: opacity .45s, transform .78s;
+}
+.impact-reveal:is([data-stage="converge"],[data-stage="retreat"]) .impact-ambient { opacity: .9; transform: scale(.68); }
+.impact-perspective {
+  background: repeating-conic-gradient(from 11deg at 50% 50%, transparent 0 17deg,
+    color-mix(in srgb, var(--ambient-ink) 18%, transparent) 17deg 17.3deg, transparent 17.3deg 24deg);
+  mask-image: radial-gradient(ellipse at center, transparent 10%, #000 40%, transparent 76%);
+  opacity: 0; transform: scale(.67); transition: opacity .55s, transform .8s;
+}
+.impact-reveal:is([data-stage="retreat"],[data-stage="approach"]) .impact-perspective { opacity: .67; transform: scale(1.04); }
+.impact-reveal[data-stage="retreat"] .impact-motion { animation: impact-retreat var(--impact-retreat) cubic-bezier(.36,.04,.41,1) both; }
+.impact-reveal[data-stage="approach"] .impact-motion { animation: impact-approach var(--impact-approach) cubic-bezier(.62,.05,.86,.39) both; }
+.impact-reveal[data-stage="burst"] .impact-motion { animation: impact-stabilize 700ms cubic-bezier(.2,.7,.3,1) both; }
+.impact-reveal[data-stage="burst"] .impact-main { animation: impact-jolt .26s ease-out both; }
+.impact-reveal[data-stage="result"] .impact-motion { animation: impact-hover 4s ease-in-out infinite; }
+@keyframes impact-hover { 50% { transform: translateY(-5px); } }
+@keyframes impact-spin { to { transform: rotate(360deg); } }
+@keyframes impact-retreat {
+  from { transform: translateZ(0) scale(1) rotateY(0deg); }
+  81%, to { transform: translateZ(-560px) scale(.62) rotateY(-41deg); }
+}
+@keyframes impact-approach {
+  from { transform: translateZ(-560px) scale(.62) rotateY(39deg); }
+  20% { transform: translateZ(-600px) scale(.59) rotateY(41deg); }
+  to { transform: translateZ(95px) scale(1.10) rotateY(-6deg); }
+}
+@keyframes impact-stabilize {
+  from { transform: translateZ(95px) scale(1.10) rotateY(-6deg); }
+  32% { transform: translateZ(0) scale(.94) rotateY(2deg); }
+  64% { transform: translateZ(0) scale(1.025); }
+  to { transform: translateZ(0) scale(1); }
+}
+@keyframes impact-jolt {
+  15% { transform: translate(1px, -1px); }
+  39% { transform: translate(-1px, 1px); }
+  to { transform: translate(0); }
+}
+.impact-shockwaves { position: absolute; inset: 0; pointer-events: none; }
+.impact-shockwaves i {
+  position: absolute; top: calc(50% - 39px); left: calc(50% - 39px); width: 78px; aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--ambient-ink) 57%, transparent); border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ambient-ink) 15%, transparent), transparent 68%);
+  animation: impact-wave 1.15s ease-out both;
+}
+.impact-shockwaves i:nth-child(2) { animation-delay: .13s; }
+.impact-shockwaves i:nth-child(3) { animation-delay: .26s; }
+@keyframes impact-wave { from { opacity: .60; transform: scale(.7); } to { opacity: 0; transform: scale(9); } }
+.impact-sparks { position: absolute; width: calc(var(--impact-icon-size) * 1.35); aspect-ratio: 1; animation: impact-spin 13s linear infinite; }
+.impact-sparks i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.impact-sparks i:nth-child(1) { top: 12%; left: 23%; }
+.impact-sparks i:nth-child(2) { top: 57%; right: 0; }
+.impact-sparks i:nth-child(3) { bottom: 4%; left: 30%; }
+.career-burst { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.reveal-skip { position: absolute; z-index: 3; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); white-space: nowrap; cursor: pointer; }
+.reveal-status { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.impact-reveal[data-still="true"] .impact-motion { animation: none; }
+@media (max-height: 510px) {
+  .impact-reveal { --impact-icon-size: clamp(55px, 14vmin, 80px); }
+  .impact-copy { top: calc(50% + var(--impact-icon-size) / 2 + .6rem); }
+  .impact-main:not(:has(.impact-depth)) .impact-copy { top: 22%; max-height: 62svh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .impact-reveal :is(.impact-motion, .impact-orbit, .impact-sparks, .impact-main, .impact-shockwaves i) { animation: none; }
+  .impact-reveal :is([data-orbit-icon], .impact-ambient, .impact-perspective) { transition: none; }
+}

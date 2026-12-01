@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef } from 'react'
+import { impactParticles, impactTiming } from './career-impact-timing'
 
 export function CareerBurst({ roots, dark }: { roots: HTMLElement; dark: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -23,14 +24,14 @@ export function CareerBurst({ roots, dark }: { roots: HTMLElement; dark: boolean
 
     const width = surface.clientWidth
     const height = surface.clientHeight
-    const dpr = Math.min(devicePixelRatio, 1.5, Math.sqrt(2_300_000 / Math.max(1, width * height)))
+    const dpr = Math.min(devicePixelRatio, impactParticles.maxDpr, Math.sqrt(impactParticles.maxPixels / Math.max(1, width * height)))
     surface.width = Math.ceil(width * dpr)
     surface.height = Math.ceil(height * dpr)
     context.scale(dpr, dpr)
     const compact = width < 700 || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4)
-    const count = compact ? 52 : 112
+    const count = compact ? impactParticles.compact : impactParticles.desktop
     const particles = Array.from({ length: count }, (_, index) => {
-      const angle = index * 2.399963
+      const angle = index * 2.399963 + Math.sin(index * 7.12) * .25
       const distance = Math.min(width, height) * (.23 + (index * 17 % 53) / 84)
       return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance,
         size: 9 + index * 13 % 32, spin: ((index % 9) - 4) * .33,
@@ -43,7 +44,25 @@ export function CareerBurst({ roots, dark }: { roots: HTMLElement; dark: boolean
       if (!context || document.hidden) return
       context.clearRect(0, 0, width, height)
       const elapsed = now - start
-      if (elapsed >= 1240) return
+      if (elapsed >= impactTiming.particleLifetime) return
+      // Short, low-opacity energy streaks, drawn in a single path.
+      const energy = Math.min(1, elapsed / 570)
+      if (energy < 1) {
+        context.globalAlpha = (1 - energy) * .24
+        context.strokeStyle = dark ? '#b8d9ff' : '#40588f'
+        context.beginPath()
+        for (let index = 0; index < 22; index++) {
+          const angle = index * 2.399963 + Math.cos(index * 6) * .2
+          const distance = (42 + index * 19 % 109) * (1 + energy * 1.9)
+          const x = Math.cos(angle)
+          const y = Math.sin(angle)
+          const back = distance - (1 - energy) * (9 + index * 11 % 38)
+          context.moveTo(width / 2 + x * back, height / 2 + y * back)
+          context.lineTo(width / 2 + x * distance, height / 2 + y * distance)
+        }
+        context.stroke()
+        context.globalAlpha = 1
+      }
       for (const item of particles) {
         if (elapsed >= item.duration) continue
         const t = elapsed / item.duration
