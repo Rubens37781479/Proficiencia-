@@ -4,6 +4,9 @@ import type { GeneralResult } from './assessment-api'
 import { trails } from './trails'
 import { careerContext } from './career-context'
 import { careerTheme, themeStyle } from './career-themes'
+import './journey.css'
+import { JourneyOverview } from './journey-overview'
+import type { Institution } from './institution-search'
 import { GlassCard } from './visuals'
 
 const key = 'proficiencia:academico'
@@ -19,7 +22,7 @@ const entrance = [
 
 type Question = { id: string; discipline: string; topic: string; prompt: string; choices: string[] }
 type Survey = { version: string; questions: Question[]; disciplines: string[] }
-type Report = {
+export type Report = {
   version: string; answered: number; correct: number
   breakdown: { discipline: string; answered: number; correct: number; category: string }[]
   feedback: { id: string; discipline: string; topic: string; correct: boolean; expected: string; explanation: string }[]
@@ -28,6 +31,7 @@ type Block = { day: string; discipline: string; topic: string; minutes: number; 
 type Grade = { origin: string; edition?: string; label: string; score: number; weight?: number }
 type Journey = {
   course: string; institution: string; campus: string; selection: string; target: string; edition: string
+  areaId?: string; offer?: Institution; referenceGrade?: string; autoDone?: string[];
   examDate?: string; favorites: string[]; history: { date: string; report: Report }[]; plan: Block[]; grades: Grade[]
 }
 const empty: Journey = {
@@ -52,7 +56,9 @@ function read(): Journey {
   }
 }
 
-export function AcademicJourney({ vocational, dark }: { vocational?: GeneralResult; dark: boolean }) {
+export function AcademicJourney({ vocational, dark, still, onTheme }: {
+  vocational?: GeneralResult; dark: boolean; still: boolean; onTheme: (id?: string) => void
+}) {
   const vocationalDone = !!vocational
   const [data, setData] = useState(read)
   const [survey, setSurvey] = useState<Survey>()
@@ -66,8 +72,21 @@ export function AcademicJourney({ vocational, dark }: { vocational?: GeneralResu
   const [priority, setPriority] = useState('')
   const [projection, setProjection] = useState<{ current: number | null; gap: number | null; reason: string | null }>()
   const [intro, setIntro] = useState(false)
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const recent = data.history.at(-1)?.report
-  const area = trails.find((trail) => (trail.courses as readonly string[]).includes(data.course))
+  const leaders = vocational?.recommendations.filter(({ rank }) => rank === 1) ?? []
+  const area = trails.find((trail) => trail.id === data.areaId)
+    ?? trails.find((trail) => (trail.courses as readonly string[]).includes(data.course))
+    ?? (data.areaId === undefined && leaders.length === 1 ? trails.find((trail) => trail.id === leaders[0].id) : undefined)
+  const reference = data.referenceGrade?.trim() ? Number(data.referenceGrade.replace(',', '.')) : undefined
+  const personalGrade = reference !== undefined && Number.isFinite(reference) && reference >= 0 && reference <= 1000 ? reference : undefined
+
+  useEffect(() => {
+    onTheme(area?.id)
+    return () => onTheme(undefined)
+  }, [area?.id, onTheme])
   const subjects = area ? relevant[area.id] : []
   const comparable = data.history.filter(({ report }) => recent && report.version === recent.version
     && report.feedback.map(({ id }) => id).sort().join() === recent.feedback.map(({ id }) => id).sort().join())
@@ -78,17 +97,18 @@ export function AcademicJourney({ vocational, dark }: { vocational?: GeneralResu
   }, [data])
 
   useEffect(() => {
+    if (!diagnosticOpen) return
     const controller = new AbortController()
-    fetch('/api/academic/questionnaire' + (discipline ? '?discipline=' + encodeURIComponent(discipline) : ''), { signal: controller.signal })
+    fetch('/api/academic/questionnaire?version=diagnostico-2' + (discipline ? '&discipline=' + encodeURIComponent(discipline) : ''), { signal: controller.signal })
       .then((response) => { if (!response.ok) throw new Error(); return response.json() })
       .then((next: Survey) => { setSurvey(next); setAnswers({}); setError('') })
       .catch(() => { if (!controller.signal.aborted) setError('Não foi possível carregar o diagnóstico acadêmico.') })
     return () => controller.abort()
-  }, [discipline])
+  }, [discipline, diagnosticOpen, loadAttempt])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!survey || saving) return
+    if (!survey || saving || Object.keys(answers).length !== survey.questions.length) return
     setSaving(true)
     setError('')
     try {
@@ -101,6 +121,8 @@ export function AcademicJourney({ vocational, dark }: { vocational?: GeneralResu
       const report: Report = await response.json()
       setData((current) => ({ ...current, history: [...current.history, { date: new Date().toISOString(), report }] }))
       setIntro(true)
+      setDiagnosticOpen(false)
+      document.getElementById("desenvolver")?.scrollIntoView({ block: "start" })
     } catch {
       setError('Não foi possível corrigir o diagnóstico. Suas respostas foram preservadas.')
     } finally {
@@ -122,25 +144,59 @@ export function AcademicJourney({ vocational, dark }: { vocational?: GeneralResu
     }) }))
   }
 
-  return <article className="journey" style={themeStyle(careerTheme(area?.id), dark)}>
-    <section className="banner intro"><div className="copy"><h1>Minha Jornada</h1>
-      <p>Descubra seu caminho. Desenvolva seu potencial. Construa seu futuro.</p></div></section>
-    <nav className="journey-nav" aria-label="Etapas da jornada">
-      {[['descobrir','Descobrir'], ['escolher','Escolher'], ['evoluir','Evoluir'], ['conquistar','Conquistar']].map(([id, label]) =>
-        <button key={id} className="secondary" type="button" onClick={() => document.getElementById(id)?.scrollIntoView()}>{label}</button>)}
-    </nav>
-    <GlassCard className="dimension-panel" id="descobrir"><h2>Descobrir seus interesses</h2>
-      <p>{vocationalDone ? 'Avaliação vocacional concluída.' : 'Conheça as áreas profissionais antes de escolher um objetivo.'}</p>
-      <div className="result-actions"><a className="primary action-link" href={vocationalDone ? '#/resultado' : '#'}>{vocationalDone ? 'Ver resultado vocacional' : 'Iniciar avaliação vocacional'}</a>
-      <a className="secondary action-link" href="#/trilhas">Explorar profissões</a></div>
-    </GlassCard>
+  function openDiagnostic() {
+    setDiagnosticOpen(true)
+    requestAnimationFrame(() => document.getElementById('diagnostico')?.scrollIntoView({ block: 'start' }))
+  }
+
+  function openGoal() {
+    setToolsOpen(true)
+    requestAnimationFrame(() => document.getElementById('objetivo-editar')?.focus({ preventScroll: false }))
+  }
+
+  return <article className="journey journey-dashboard" data-still={still} style={themeStyle(careerTheme(area?.id), dark)}>
+    <JourneyOverview still={still} vocational={vocational} area={area} course={data.course} recent={recent} subjects={subjects}
+      institution={data.institution} offer={data.offer} target={data.target} grade={projection?.current ?? personalGrade}
+      done={data.autoDone ?? []} onArea={(id) => {
+        setProjection(undefined)
+        setData((previous) => ({ ...previous, areaId: id, course: '', institution: '', campus: '', offer: undefined }))
+      }} onCourse={(course) => {
+        setProjection(undefined)
+        setData((previous) => ({ ...previous, course, institution: '', campus: '', offer: undefined }))
+      }} onSelect={(offer) => setData((previous) => ({ ...previous, offer, institution: offer.name, campus: offer.campus ?? '' }))}
+      onToggle={(id) => setData((previous) => {
+        const done = previous.autoDone ?? []
+        return { ...previous, autoDone: done.includes(id) ? done.filter((item) => item !== id) : [...done, id] }
+      })} onDiagnostic={openDiagnostic} onGoal={openGoal} />
+
+    <details className="journey-disclosure journey-card glass-card" open={diagnosticOpen}
+      id="diagnostico" onToggle={(event) => setDiagnosticOpen(event.currentTarget.open)}>
+      <summary>Avaliação diagnóstica</summary>
+      <p>Questões autorais do ensino médio. Os acertos deste diagnóstico não equivalem a uma nota do ENEM.</p>
+      <label>Disciplina <select value={discipline} onChange={(event) => { setSurvey(undefined); setDiscipline(event.target.value) }}>
+        <option value="">Todas as disciplinas</option>{(survey?.disciplines ?? []).map((item) => <option key={item}>{item}</option>)}</select></label>
+      {error && <p role="alert">{error} <button className="secondary" type="button" onClick={() => setLoadAttempt((n) => n + 1)}>Tentar novamente</button></p>}
+      {diagnosticOpen && !survey && !error && <p className="journey-skeleton" role="status">Carregando questões…</p>}
+      {survey && <form onSubmit={submit} className="academic-survey">
+        {survey.questions.map((item) => <fieldset key={item.id}><legend>{item.prompt}</legend>
+          {item.choices.map((choice, index) => <label className="selection" key={choice}>
+            <input type="radio" name={item.id} required checked={answers[item.id] === index}
+              onChange={() => setAnswers({ ...answers, [item.id]: index })} />{choice}</label>)}
+        </fieldset>)}
+        <button className="primary" disabled={saving || Object.keys(answers).length !== survey.questions.length} type="submit">Corrigir diagnóstico</button>
+      </form>}
+    </details>
+
+    <details className="journey-disclosure journey-card glass-card" open={toolsOpen} onToggle={(event) => setToolsOpen(event.currentTarget.open)}>
+      <summary id="objetivo-editar" tabIndex={0}>Ferramentas da jornada e histórico</summary>
     <GlassCard className="dimension-panel" id="escolher"><h2>Escolher um objetivo</h2>
       <div className="journey-fields">
-        <label>Graduação <select value={data.course} onChange={(event) => setData({ ...data, course: event.target.value })}>
-          <option value="">Escolha um curso</option>{courses.map((course) => <option key={course}>{course}</option>)}</select></label>
-        {([['institution','Instituição'], ['campus','Campus'], ['selection','Processo seletivo'], ['edition','Edição ou modalidade'], ['target','Meta pessoal de nota']] as const)
+        {([['institution','Instituição'], ['campus','Campus'], ['selection','Processo seletivo'], ['edition','Edição ou modalidade'], ['target','Meta pessoal de nota'], ['referenceGrade','Nota de referência informada (0–1000)']] as const)
           .map(([field, label]) => <label key={field}>{label}<input value={data[field]} maxLength={100}
-            onChange={(event) => setData({ ...data, [field]: event.target.value })} /></label>)}
+            onChange={(event) => {
+              setProjection(undefined)
+              setData({ ...data, [field]: event.target.value, ...(field === 'institution' ? { offer: undefined } : {}) })
+            }} /></label>)}
       </div>
       {!!subjects.length && <p>Conhecimentos escolares para explorar: {subjects.join(', ')}.</p>}
       <h3>Comparar cursos</h3>
@@ -166,24 +222,11 @@ export function AcademicJourney({ vocational, dark }: { vocational?: GeneralResu
     <GlassCard className="dimension-panel" id="evoluir"><h2>Rumo à Universidade</h2>
       {intro && <section className="academic-intro"><h3>Seu caminho até a universidade</h3><p>Seu próximo passo começa agora.{data.course && " Seu objetivo é " + data.course + "."}</p>
         <button className="secondary" type="button" onClick={() => setIntro(false)}>Pular apresentação</button></section>}
-      <h3>Avaliação diagnóstica</h3>
-      <p>Atividades autorais do nível escolar. O resultado representa acertos nesta avaliação interna.</p>
-      <label>Disciplina <select value={discipline} onChange={(event) => { setSurvey(undefined); setDiscipline(event.target.value) }}>
-        <option value="">Todas as disciplinas</option>{(survey?.disciplines ?? []).map((item) => <option key={item}>{item}</option>)}</select></label>
-      {error && <p role="alert">{error}</p>}
-      {survey && <form onSubmit={submit} className="academic-survey">
-        {survey.questions.map((item) => <fieldset key={item.id}><legend>{item.prompt}</legend>
-          {item.choices.map((choice, index) => <label className="selection" key={choice}>
-            <input type="radio" name={item.id} required checked={answers[item.id] === index}
-              onChange={() => setAnswers({ ...answers, [item.id]: index })} />{choice}</label>)}
-        </fieldset>)}
-        <button className="primary" disabled={saving} type="submit">Corrigir diagnóstico</button>
-      </form>}
       {recent ? <>
         {!intro && <button className="secondary" type="button" onClick={() => setIntro(true)}>Rever apresentação acadêmica</button>}
         <h3>Desempenho observado</h3>
         <p>{recent.correct} acertos em {recent.answered} questões.</p>
-        <ul>{recent.breakdown.map((item) => <li key={item.discipline}>{item.discipline}: {item.category}
+        <ul>{recent.breakdown.map((item) => <li key={item.discipline}>{item.discipline === 'Redação' ? 'Redação (questões objetivas)' : item.discipline}: {item.category}
           {item.answered > 0 ? ' (' + item.correct + '/' + item.answered + ')' : ''}</li>)}</ul>
         <details><summary>Feedback por questão</summary><ul>{recent.feedback.map((item) =>
           <li key={item.id}>{item.discipline} · {item.topic} · {item.correct ? 'Acerto' : 'Revisar'}. {item.explanation}</li>)}</ul></details>
@@ -284,9 +327,10 @@ export function AcademicJourney({ vocational, dark }: { vocational?: GeneralResu
       <div className="result-actions">
         <button type="button" className="secondary" onClick={() => window.print()}>Imprimir ou salvar relatório em PDF</button>
         <button type="button" className="secondary" onClick={() => { if (window.confirm('Apagar os dados acadêmicos desta aba?')) {
-          setData(empty); setAnswers({}); setIntro(false); setSelectedDays([]); setCompare([]); setPriority(''); setProjection(undefined)
+          setData(empty); setAnswers({}); setDiagnosticOpen(false); setIntro(false); setSelectedDays([]); setCompare([]); setPriority(''); setProjection(undefined)
         } }}>Apagar dados acadêmicos desta aba</button>
       </div>
     </GlassCard>
+    </details>
   </article>
 }

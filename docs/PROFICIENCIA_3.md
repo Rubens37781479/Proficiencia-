@@ -18,7 +18,7 @@ A fórmula `riasec-2` conserva a média ponderada `25 × soma(peso × resposta) 
 
 As versões `geral-2` e `geral-3` continuam acessíveis via parâmetro `version` na API. A submissão sempre usa a versão carregada. O aprofundamento `aprofundamento-2` monta uma seleção determinística de cinco ou oito atividades de um banco de 15 por área. A faixa de afinidade muito alta usa o percurso de foco. A exploração voluntária usa o breve. No resultado complementar, a média por especialidade é independente da nota geral.
 
-A interface inclui revisão, pausa entre categorias, rascunho com retomada na mesma aba, radar acessível com leitura textual e seção de exploração. A revelação anterior usa as recomendações reais, com estados neutros para ausência de recomendação ou empate. Os resultados diferenciam explicitamente interesses e evidências.
+A interface inclui revisão, uma pausa na metade da avaliação, rascunho com retomada na mesma aba, radar acessível com leitura textual e seção de exploração. A revelação anterior usa as recomendações reais, com estados neutros para ausência de recomendação ou empate. Os resultados diferenciam explicitamente interesses e evidências.
 
 ## Fases 4 a 7 — Exploração e preparação acadêmica
 

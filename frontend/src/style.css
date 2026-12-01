@@ -389,7 +389,7 @@ html { scroll-padding-top: calc(var(--header-height) + 1.3rem); }
 .journey p { line-height: 1.55; margin-block: .45rem; }
 .journey-nav, .journey-fields { display: flex; flex-wrap: wrap; gap: .65rem; margin-block: 1rem; }
 .journey-fields > label { display: grid; flex: 1 1 180px; gap: .3rem; }
-.journey :is(select, input:not([type="radio"]):not([type="checkbox"])) {
+.journey :where(select, input:not([type="radio"]):not([type="checkbox"])) {
   width: 100%; min-height: 42px; border: 1px solid var(--border); border-radius: 10px;
   padding: .45rem; font: inherit; color: inherit; background: var(--surface);
 }

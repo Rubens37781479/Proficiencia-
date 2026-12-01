@@ -326,8 +326,14 @@ test('3.0 retoma o rascunho, percorre 60 perguntas e separa desconhecimento', as
   await page.getByRole('button', { name: 'Voltar à avaliação' }).click()
   for (let i = 1; i < 60; i++) {
     await answer(page, 5, i === 59)
-    if ((i + 1) % 10 === 0 && i < 59) {
+    if (i === 29) {
+      await expect(page.getByRole('heading', { name: 'Uma pausa na metade da avaliação' })).toBeVisible()
+      await page.reload()
+      await expect(page.getByText(/Faltam 30 perguntas/)).toBeVisible()
       await page.getByRole('button', { name: 'Continuar avaliação' }).click()
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+      await answer(page, 5)
+      await expect(page.getByText('Pergunta 31 de 60')).toBeVisible()
     }
   }
   await page.getByRole('button', { name: 'Pular animação' }).click()
@@ -338,13 +344,22 @@ test('3.0 retoma o rascunho, percorre 60 perguntas e separa desconhecimento', as
 
 test('3.0 escolhe um curso, faz diagnóstico e persiste um plano na jornada', async ({ page }) => {
   await page.goto('/#/jornada')
+  await page.getByRole('combobox', { name: 'Área profissional' }).selectOption('engenharia')
   await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Engenharia Civil')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'engenharia')
+  await page.getByRole('button', { name: 'Começar diagnóstico acadêmico' }).click()
   await page.getByRole('combobox', { name: 'Disciplina', exact: true }).selectOption('Matemática')
-  await expect(page.locator('.academic-survey fieldset')).toHaveCount(2)
+  await expect(page.locator('.academic-survey fieldset')).toHaveCount(4)
   await page.locator('.academic-survey fieldset').nth(0).getByText('R$ 60', { exact: true }).click()
   await page.locator('.academic-survey fieldset').nth(1).getByText('10 + 4x', { exact: true }).click()
+  await page.locator('.academic-survey fieldset').nth(2).getByText('7', { exact: true }).click()
+  await page.locator('.academic-survey fieldset').nth(3).getByText('8', { exact: true }).click()
   await page.getByRole('button', { name: 'Corrigir diagnóstico' }).click()
-  await expect(page.getByText('2 acertos em 2 questões.')).toBeVisible()
+  await expect(page.getByRole('meter', { name: 'Matemática e suas Tecnologias' })).toHaveAttribute('aria-valuenow', '50')
+  await expect(page.getByText('Sua prioridade: Matemática')).toBeVisible()
+  await page.getByRole('checkbox', { name: /Estatística/ }).check()
+  await page.getByText('Ferramentas da jornada e histórico', { exact: true }).click()
+  await expect(page.getByText('2 acertos em 4 questões.')).toBeVisible()
   await page.getByRole('checkbox', { name: 'Segunda', exact: true }).check()
   await page.getByRole('checkbox', { name: 'Quarta', exact: true }).check()
   await page.getByRole('button', { name: 'Gerar plano de estudos' }).click()
@@ -352,7 +367,9 @@ test('3.0 escolhe um curso, faz diagnóstico e persiste um plano na jornada', as
   await page.locator('.plan-list input').first().check()
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Graduação', exact: true })).toHaveValue('Engenharia Civil')
-  await expect(page.getByText(/1 de 2 atividades concluídas/)).toBeVisible()
+  await expect(page.getByText('1 de 2 atividades concluídas.', { exact: true })).toBeVisible()
+  await page.getByText('Ferramentas da jornada e histórico', { exact: true }).click()
+  await expect(page.locator('.plan-list input').first()).toBeChecked()
 })
 
 test('Career Horizon destaca o índice real e abre detalhes acessíveis', async ({ page, request }) => {
@@ -397,4 +414,35 @@ test('Career Horizon preserva líderes empatados e o tema institucional', async 
   await expect(page.locator('.horizon-hero')).toHaveCount(0)
   await expect(page.getByText('1º lugar · Empate')).toHaveCount(2)
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'institutional')
+})
+
+test('Jornada troca de afinidade e distingue catálogo indisponível de resultado vazio', async ({ page, request }) => {
+  const result = await realMaximum(request)
+  const psychology = result.recommendations.find(({ id }) => id === 'psicologia')!
+  const law = result.recommendations.find(({ id }) => id === 'direito')!
+  await page.addInitScript((general) => sessionStorage.setItem('proficiencia:avaliacao-v2', JSON.stringify({
+    general, supplements: {}, queue: [],
+  })), { name: 'Estudante', result: { ...result, recommendations: [psychology, { ...law, rank: 2 }] }, choices: [] })
+  await page.route('**/api/institutions?*', (route) => {
+    const course = new URL(route.request().url()).searchParams.get('course')
+    return route.fulfill({ json: {
+      status: course === 'Direito' ? 'ready' : 'unavailable', items: [], total: 0, page_size: 9,
+      source: { label: 'Inep', url: 'https://www.gov.br/inep/' },
+    } })
+  })
+  await page.goto('/#/jornada')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vamos construir seu futuro?')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'psicologia')
+  await expect(page.getByRole('meter', { name: 'Matemática e suas Tecnologias' })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Psicologia')
+  await expect(page.getByRole('heading', { name: 'Onde estudar Psicologia?' })).toBeVisible()
+  await expect(page.getByText(/catálogo oficial ainda não está disponível/)).toBeVisible()
+  await page.getByRole('combobox', { name: 'Área profissional' }).selectOption('direito')
+  await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Direito')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'direito')
+  await expect(page.getByText('Nenhuma oferta encontrada com estes filtros.')).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.getByRole('button', { name: 'Ativar modo escuro' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360)
 })

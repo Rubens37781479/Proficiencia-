@@ -22,7 +22,7 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
   const [answers, setAnswers] = useState<Answers>({})
   const [step, setStep] = useState(0)
   const [review, setReview] = useState(false)
-  const [stageBreak, setStageBreak] = useState(false)
+  const [midpointBreak, setMidpointBreak] = useState<"pending" | "completed">()
   const [direction, setDirection] = useState(1)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [loadError, setLoadError] = useState('')
@@ -53,6 +53,9 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
               return Number.isInteger(value) && value >= 0 && value < data.choices.length ? [[id, value]] : []
             })))
             setStep(draft.step)
+            if (draft.midpointBreak === "pending" || draft.midpointBreak === "completed") {
+              setMidpointBreak(draft.midpointBreak)
+            }
           }
         }
       } catch { /* Storage may be unavailable. */ }
@@ -65,8 +68,8 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
 
   useEffect(() => {
     if (!survey) return
-    try { sessionStorage.setItem(key, JSON.stringify({ version: survey.version, step, answers })) } catch { /* Optional draft. */ }
-  }, [survey, key, step, answers])
+    try { sessionStorage.setItem(key, JSON.stringify({ version: survey.version, step, answers, midpointBreak })) } catch { /* Optional draft. */ }
+  }, [survey, key, step, answers, midpointBreak])
 
   function clearDraft() {
     try { sessionStorage.removeItem(key) } catch { /* Optional draft. */ }
@@ -96,7 +99,10 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
     if (!last) {
       setDirection(1)
       setStep(step + 1)
-      if (question.category && question.category !== currentSurvey.questions[step + 1].category) setStageBreak(true)
+      if (question.category && !midpointBreak && step + 1 === Math.ceil(currentSurvey.questions.length / 2)
+          && currentSurvey.questions.slice(0, step + 1).every(({ id }) => answers[id] !== undefined)) {
+        setMidpointBreak("pending")
+      }
       return
     }
     if (answered !== currentSurvey.questions.length) return
@@ -125,10 +131,10 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
     }
   }
 
-  if (stageBreak) return <GlassCard className="flow-panel">
-    <h1>Uma pausa antes da próxima etapa</h1>
+  if (midpointBreak === "pending") return <GlassCard className="flow-panel">
+    <h1>Uma pausa na metade da avaliação</h1>
     <p className="question-help">A próxima etapa é {question.category}. Faltam {currentSurvey.questions.length - answered} perguntas.</p>
-    <AnimatedButton className="primary" onClick={() => setStageBreak(false)}>Continuar avaliação</AnimatedButton>
+    <AnimatedButton className="primary" onClick={() => setMidpointBreak("completed")}>Continuar avaliação</AnimatedButton>
   </GlassCard>
 
   if (review) return <GlassCard className="flow-panel">

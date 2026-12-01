@@ -83,6 +83,7 @@ function App() {
   const finishReveal = useCallback(() => setRevealPhase(undefined), [])
   const beginWave = useCallback(() => setRevealPhase("wave"), [])
   const reducedMotion = useReducedMotion()
+  const [journeyTheme, setJourneyTheme] = useState<string>()
   const [query, setQuery] = useState('')
   const [session, setSession] = useState(loadSession)
   const [name, setName] = useState(() => {
@@ -122,7 +123,7 @@ function App() {
   const simplified = paused || reducedMotion === true
   const resultTheme = leaders.length === 1 && (!revealing || simplified || revealPhase === 'wave')
     ? leaders[0].id : undefined
-  const pageTheme = careerTheme(resultDetail?.id ?? trail?.id ?? supplementTrail?.id ?? (supplement ? supplementResultTrail?.id : resultTheme))
+  const pageTheme = careerTheme((showJourney ? journeyTheme : undefined) ?? resultDetail?.id ?? trail?.id ?? supplementTrail?.id ?? (supplement ? supplementResultTrail?.id : resultTheme))
 
   useEffect(() => {
     const update = () => {
@@ -232,12 +233,12 @@ function App() {
 
   return <div className="app-shell" data-animations-paused={paused} data-career-theme={pageTheme?.id ?? 'institutional'} style={themeStyle(pageTheme, dark)}>
     <AnimatedBackground paused={paused} theme={pageTheme} dark={dark} richer={!!general}
-      dimmed={revealing && !simplified && revealPhase === "opening"} wave={!simplified && ((revealing && revealPhase === "wave") || !!resultDetail || !!trail)} />
+      dimmed={revealing && !simplified && revealPhase === "opening"} wave={!simplified && ((revealing && revealPhase === "wave") || !!resultDetail || !!trail || (showJourney && !!journeyTheme))} />
     <Navbar active={section} hasResult={!!session.general} dark={dark} paused={paused}
       route={route} onTheme={() => setDark(!dark)} onPause={toggleAnimations} />
     <main className={'scene' + (showQuestions || supplementTrail ? ' scene-questionnaire' : '')}>
       <div className="container scene-content">
-        {showJourney ? <AcademicJourney vocational={session.general?.result} dark={dark} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
+        {showJourney ? <AcademicJourney vocational={session.general?.result} dark={dark} still={simplified} onTheme={setJourneyTheme} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
           onWave={beginWave} onComplete={finishReveal} /> : trail ? <div className="career-page" key={trail.id}>
           <nav className="breadcrumbs" aria-label="Caminho da área profissional">
             <ol>

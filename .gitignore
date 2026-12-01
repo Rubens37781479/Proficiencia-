@@ -7,3 +7,4 @@ __pycache__/
 .npm-cache/
 test-results/
 playwright-report/
+database/institutions.sqlite3

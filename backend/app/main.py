@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from .adaptive import MODES, adaptive_selection, summarize
 from .academic import router as academic_router
+from .institutions import router as institutions_router
 from .catalog import (AREAS, CHOICES, LEGACY_QUESTIONS, LEGACY_QUESTIONNAIRE_VERSION,
                       QUESTIONS, QUESTIONNAIRE_VERSION, SCORING_VERSION,
                       SUPPLEMENT_VERSION, Question, supplement_questions)
@@ -18,6 +19,7 @@ from .vocational_bank import QUESTIONS_60, UNKNOWN, VERSION
 
 app = FastAPI(title="Proficiência", version="3.0.0")
 app.include_router(academic_router)
+app.include_router(institutions_router)
 origins = [origin.strip() for origin in os.getenv("PROFICIENCIA_CORS_ORIGINS", "").split(",") if origin.strip()]
 if origins:
     if "*" in origins:

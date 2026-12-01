@@ -24,7 +24,7 @@ export function IndexBar({ label, score }: { label: string; score: number | null
 
 export type RankedTrail = Recommendation & { trail: Trail }
 
-function Counter({ score, still }: { score: number; still: boolean }) {
+export function InterestCounter({ score, still }: { score: number; still: boolean }) {
   const [value, setValue] = useState(still ? score : 0)
   useEffect(() => {
     if (still || document.hidden) { setValue(score); return }
@@ -41,7 +41,7 @@ function Counter({ score, still }: { score: number; still: boolean }) {
   return <><span aria-hidden="true">{formatIndex(still ? score : value)}</span><span className="horizon-sr">{formatIndex(score)}</span></>
 }
 
-function CareerOrbit({ trail }: { trail: Trail }) {
+export function CareerOrbit({ trail }: { trail: Trail }) {
   const Icon = trail.icons[0]
   return <div className="horizon-orbit" aria-hidden="true">
     <div className="horizon-ring ring-outer"><i /><i /></div>
@@ -99,7 +99,7 @@ export function CareerHorizon({ result, items, heading, dark, still, selection, 
         <div className="horizon-hero-copy">
           <p className="horizon-kicker">01 / Maior afinidade</p>
           <h3>{hero.trail.name}</h3><p>{hero.trail.summary}</p>
-          <div className="horizon-score"><strong><Counter score={hero.score} still={still} /></strong><span> / 100</span></div>
+          <div className="horizon-score"><strong><InterestCounter score={hero.score} still={still} /></strong><span> / 100</span></div>
           <p className="horizon-score-label">Índice de interesse</p>
           <a className="horizon-cta" href={'#/resultado/' + hero.id} onClick={onOpen}>Explorar meu caminho <ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>

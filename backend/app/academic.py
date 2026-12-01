@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 VERSION = "diagnostico-1"
+EXTENDED = "diagnostico-2"
 router = APIRouter(prefix="/api/academic", tags=["Preparação universitária"])
 
 # Questões autorais. As alternativas são preservadas por versão.
@@ -24,7 +25,18 @@ BANK = (
     ("red-1", "Redação", "Estrutura argumentativa", "Em um texto argumentativo, qual é a função da tese?", ["Copiar o tema", "Enumerar as fontes", "Apresentar o ponto de vista defendido"], 2, "A tese orienta os argumentos que sustentam o ponto de vista."),
     ("red-2", "Redação", "Coesão", "Qual conector sinaliza uma conclusão em relação ao argumento anterior?", ["Portanto", "Por exemplo", "Apesar disso"], 0, "Portanto indica uma conclusão decorrente das ideias anteriores."),
 )
-ITEMS = {item[0]: item for item in BANK}
+EXTENSION = (
+    ("mat-3", "Matemática", "Estatística", "A média de 4, 6 e 8 é 6. Qual valor deve ser adicionado para que a nova média seja 7?", ["7", "10", "12"], 1, "O total anterior é 18. Para quatro valores com média 7, o total precisa ser 28."),
+    ("mat-4", "Matemática", "Interpretação de gráficos", "Um gráfico de receita tem os pontos (0, 10) e (2, 18). Se a variação é linear, de quanto cresce a receita por unidade?", ["4", "8", "9"], 0, "A diferença vertical é 8 em duas unidades horizontais. A taxa é 8 dividido por 2."),
+    ("fis-3", "Física", "Energia", "Dois objetos de mesma massa estão a alturas de 2 m e 6 m. Qual tem maior energia potencial gravitacional?", ["O de 2 m", "São iguais", "O de 6 m"], 2, "Para a mesma massa e o mesmo referencial, a energia potencial é proporcional à altura."),
+    ("qui-3", "Química", "Concentração", "Ao acrescentar água a uma solução, sem retirar soluto, o que acontece com a concentração?", ["Diminui", "Aumenta", "Permanece a mesma"], 0, "A quantidade de soluto não muda, mas o volume da solução aumenta."),
+    ("bio-3", "Biologia", "Investigação científica", "Para investigar efeito da luz em mudas, qual comparação isola melhor a variável?", ["Variar luz e água", "Variar a luz e manter a água igual", "Usar espécies diferentes"], 1, "Variar apenas a luz reduz a interferência de outras condições no resultado."),
+    ("hum-3", "Ciências Humanas", "História e cidadania", "Um mapa antigo omite parte dos bairros de uma cidade. O que ajuda a interpretar a omissão?", ["Considerar quem produziu o mapa e para qual finalidade", "Concluir que os bairros não existiam", "Ignorar o contexto e medir a distância"], 0, "As finalidades e a perspectiva da fonte influenciam o que aparece no documento."),
+    ("lin-3", "Linguagens", "Coesão referencial", "Em 'Joana encontrou Ana e lhe entregou o livro', a quem o pronome 'lhe' se refere mais diretamente?", ["Joana", "Ana", "O livro"], 1, "O pronome funciona como objeto indireto da entrega e retoma a pessoa que recebe o livro."),
+    ("red-3", "Redação", "Desenvolvimento de argumentos", "Qual parágrafo desenvolve melhor a tese de que bibliotecas ampliam oportunidades de estudo?", ["Um que só repete a tese", "Um que muda de tema", "Um que traz um exemplo verificável e explica sua relação com a tese"], 2, "Uma evidência ligada explicitamente à tese ajuda a sustentar o argumento."),
+)
+BANKS = {VERSION: BANK, EXTENDED: BANK + EXTENSION}
+LEVELS = {item[0]: "intermediária" for item in EXTENSION}
 DISCIPLINES = sorted({item[1] for item in BANK})
 
 
@@ -36,31 +48,33 @@ class Answer(BaseModel):
 
 class Submission(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    version: Literal["diagnostico-1"]
-    answers: Annotated[list[Answer], Field(max_length=len(BANK))]
+    version: Literal["diagnostico-1", "diagnostico-2"]
+    answers: Annotated[list[Answer], Field(max_length=len(BANKS[EXTENDED]))]
 
 
 @router.get("/questionnaire")
-def academic_questionnaire(discipline: str | None = None):
+def academic_questionnaire(discipline: str | None = None, version: Literal["diagnostico-1", "diagnostico-2"] = VERSION):
     if discipline is not None and discipline not in DISCIPLINES:
         raise HTTPException(404, "Disciplina desconhecida.")
-    return {"version": VERSION, "disciplines": DISCIPLINES, "questions": [
-        {"id": key, "discipline": area, "topic": topic, "prompt": prompt, "choices": choices}
-        for key, area, topic, prompt, choices, _, _ in BANK if discipline is None or area == discipline
+    return {"version": version, "disciplines": DISCIPLINES, "questions": [
+        {"id": key, "discipline": area, "topic": topic, "prompt": prompt, "choices": choices,
+         "difficulty": LEVELS.get(key, "introdutória"), "source": "Autoral — Proficiência"}
+        for key, area, topic, prompt, choices, _, _ in BANKS[version] if discipline is None or area == discipline
     ]}
 
 
 @router.post("/evaluations")
 def academic_evaluation(body: Submission, response: Response):
     response.headers["Cache-Control"] = "no-store"
+    items = {row[0]: row for row in BANKS[body.version]}
     seen = set()
     feedback = []
     results = defaultdict(list)
     for answer in body.answers:
-        if answer.id not in ITEMS or answer.id in seen:
+        if answer.id not in items or answer.id in seen:
             raise HTTPException(422, "Questão acadêmica desconhecida ou repetida.")
         seen.add(answer.id)
-        key, discipline, topic, _, choices, correct, explanation = ITEMS[answer.id]
+        key, discipline, topic, _, choices, correct, explanation = items[answer.id]
         ok = answer.value == correct
         results[discipline].append(ok)
         feedback.append({"id": key, "discipline": discipline, "topic": topic, "correct": ok,
@@ -72,7 +86,7 @@ def academic_evaluation(body: Submission, response: Response):
         category = ("Evidências insuficientes" if len(samples) < 2 else "Prioridade de estudo" if ratio == 0
                     else "Bom desempenho observado" if ratio == 1 else "Conteúdo em desenvolvimento")
         breakdown.append({"discipline": discipline, "answered": len(samples), "correct": sum(samples), "category": category})
-    return {"version": VERSION, "answered": len(feedback), "correct": sum(item["correct"] for item in feedback),
+    return {"version": body.version, "answered": len(feedback), "correct": sum(item["correct"] for item in feedback),
             "breakdown": breakdown, "feedback": feedback}
 
 class WeightedGrade(BaseModel):
