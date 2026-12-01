@@ -44,9 +44,9 @@ export function AnimatedBackground({ paused, theme, dark, dimmed, wave, richer }
         <AnimatePresence initial={false} custom={wave}>
           <m.div className="scene-layer" key={(theme?.id ?? 'institutional') + dark}
             style={themeStyle(theme, dark)} data-theme-layer={theme?.id ?? 'institutional'} data-color-mode={dark ? 'dark' : 'light'}
-            initial={wave ? { clipPath: 'inset(100% 0 0 0)' } : { opacity: 0 }}
+            initial={reduced ? false : wave ? { clipPath: 'inset(100% 0 0 0)' } : { opacity: 0 }}
             animate={{ opacity: 1, clipPath: 'inset(0% 0 0 0)' }}
-            variants={{ leave: (sweeping: boolean) => ({ opacity: 0, transition: { duration: reduced ? 0 : .36, delay: sweeping ? .9 : 0 } }) }}
+            variants={{ leave: (sweeping: boolean) => ({ opacity: 0, transition: { duration: reduced ? 0 : .36, delay: !reduced && sweeping ? .9 : 0 } }) }}
             exit="leave" transition={{ duration: reduced ? 0 : wave ? .9 : .36, ease: 'easeInOut' }}>
             <AuroraBackground />
             <div className="scene-texture" />

@@ -1,66 +1,120 @@
-﻿import { BookOpen, ChartNoAxesColumnIncreasing, Compass, GraduationCap, Sparkles, Target } from 'lucide-react'
+﻿import { useId, useRef } from 'react'
+import { ArrowUpRight, BookOpen, Calculator, Compass, FlaskConical, GraduationCap, Landmark, LogOut, PenLine, Target } from 'lucide-react'
+import { useInView } from 'motion/react'
+import * as m from 'motion/react-m'
 import type { GeneralResult } from './assessment-api'
 import { careerContext } from './career-context'
-import { CareerOrbit, formatIndex, IndexBar, InterestCounter } from './career-horizon'
+import { CareerOrbit, formatIndex, InterestCounter } from './career-horizon'
 import { InstitutionSearch, type Institution } from './institution-search'
 import { trails, type Trail } from './trails'
-import { GlassCard } from './visuals'
-import type { Report } from './academic-journey'
+import { AnimatedButton, GlassCard } from './visuals'
 
-const axes = [
-  ['Matemática e suas Tecnologias', ['Matemática']],
-  ['Ciências da Natureza e suas Tecnologias', ['Biologia', 'Física', 'Química']],
-  ['Ciências Humanas e suas Tecnologias', ['Ciências Humanas']],
-  ['Linguagens, Códigos e suas Tecnologias', ['Linguagens']],
+export const enemAreas = [
+  { id: 'matematica', label: 'Matemática e suas Tecnologias', short: 'Matemática', Icon: Calculator, topics: 'Porcentagem, funções e leitura de gráficos.' },
+  { id: 'natureza', label: 'Ciências da Natureza e suas Tecnologias', short: 'Ciências da Natureza', Icon: FlaskConical, topics: 'Energia, ecologia e transformações químicas.' },
+  { id: 'linguagens', label: 'Linguagens, Códigos e suas Tecnologias', short: 'Linguagens', Icon: BookOpen, topics: 'Interpretação de textos, gêneros e recursos argumentativos.' },
+  { id: 'humanas', label: 'Ciências Humanas e suas Tecnologias', short: 'Ciências Humanas', Icon: Landmark, topics: 'Fontes históricas, cidadania e leitura de mapas.' },
+  { id: 'redacao', label: 'Redação', short: 'Redação', Icon: PenLine, topics: 'Tese, repertório, coesão e proposta de intervenção.' },
 ] as const
-
-export function studyPriorities(report?: Report, subjects: string[] = []) {
-  if (!report) return []
-  const strength = new Map(report.breakdown.filter((value) => value.answered >= 2)
-    .map((value) => [value.discipline, value.correct / value.answered]))
-  const observed = report.feedback.filter((item) => !item.correct && strength.has(item.discipline))
-  const order = (item: typeof observed[number]) => (strength.get(item.discipline) ?? 1) - (subjects.includes(item.discipline) ? .15 : 0)
-  return [...new Map(observed.sort((a, b) => order(b) - order(a)).map((item) =>
-    [item.discipline + ':' + item.topic, item])).entries()].reverse()
+export type AreaId = typeof enemAreas[number]['id']
+type Scores = Partial<Record<AreaId, number>>
+type AcademicRecord = { origin: 'enem' | 'simulado'; scores: Scores }
+type Selection = { process: string; edition: string; competition_category: string; shift: string | null;
+  source: string; cutoff: number | null }
+export type Preparation = {
+  current: number | null; target: number | null; gap: number | null; method: 'simple' | 'weighted'
+  priorities: AreaId[]; areas: { id: AreaId; score: number | null; weight: number | null; minimum: number | null;
+    below_minimum: boolean; possible_gain: number | null }[]
+  references: Selection[]; reference: number | null
 }
 
-export function JourneyOverview({ vocational, area, course, recent, subjects, target, institution, offer, done, grade, still,
-  onArea, onCourse, onSelect, onToggle, onDiagnostic, onGoal }: {
-  vocational?: GeneralResult; area?: Trail; course: string; recent?: Report; subjects: string[]
-  target: string; institution: string; offer?: Institution; done: string[]; grade?: number; still: boolean
+function Gauge({ preparation, still }: { preparation?: Preparation; still: boolean }) {
+  const view = useRef<HTMLDivElement>(null)
+  const visible = useInView(view, { once: true, amount: .25 })
+  const gradient = useId()
+  const target = preparation?.target
+  const current = preparation?.current
+  const ratio = current != null && target != null && target > 0 ? current / target : undefined
+  const percent = ratio === undefined ? undefined : Math.round(ratio * 100)
+  const arc = 'M 26 112 A 80 80 0 0 1 186 112'
+
+  return <div className="prep-gauge" ref={view}>
+    <svg viewBox="0 0 212 124" aria-hidden="true">
+      <defs><linearGradient id={gradient}><stop stopColor="var(--prep-start)" /><stop offset="1" stopColor="var(--prep-end)" /></linearGradient></defs>
+      <path d={arc} className="prep-gauge-track" />
+      {ratio !== undefined && <m.path d={arc} className="prep-gauge-fill" stroke={'url(#' + gradient + ')'}
+        initial={false} animate={{ pathLength: still || visible ? Math.min(1, ratio) : 0 }}
+        transition={{ duration: still ? 0 : .85, ease: 'easeOut' }} />}
+      {target != null && <circle cx="186" cy="112" r="5" className="prep-gauge-marker" />}
+    </svg>
+    <div className="prep-gauge-value">
+      <strong>{percent === undefined ? '—' : visible || still ? <><InterestCounter score={percent} still={still} />%</> : '0%'}</strong>
+      <span>{percent === undefined ? 'Sua preparação' : 'da meta de nota'}</span>
+    </div>
+  </div>
+}
+
+function ScoreForm({ record, onRecord }: { record?: AcademicRecord; onRecord: (record?: AcademicRecord) => void }) {
+  return <details className="journey-disclosure prep-score-form">
+    <summary>{record ? 'Editar minhas notas' : 'Informar minhas notas'}</summary>
+    <form key={JSON.stringify(record)} onSubmit={(event) => {
+      event.preventDefault()
+      const form = new FormData(event.currentTarget)
+      onRecord({ origin: form.get('origin') === 'simulado' ? 'simulado' : 'enem',
+        scores: Object.fromEntries(enemAreas.map(({ id }) => [id, Number(form.get(id))])) })
+      event.currentTarget.closest('details')?.removeAttribute('open')
+    }}>
+      <p>Use as cinco notas da mesma prova.</p>
+      <div className="journey-fields">
+        <label>Origem<select name="origin" defaultValue={record?.origin ?? 'enem'}>
+          <option value="enem">ENEM informado</option><option value="simulado">Simulado externo</option>
+        </select></label>
+        {enemAreas.map(({ id, label }) => <label key={id}>{label}
+          <input name={id} type="number" min="0" max="1000" step=".01" defaultValue={record?.scores[id]} required />
+        </label>)}
+      </div>
+      <div className="result-actions">
+        <AnimatedButton type="submit" className="primary">Salvar notas</AnimatedButton>
+        {record && <AnimatedButton type="button" className="secondary" onClick={() => onRecord()}>Remover notas</AnimatedButton>}
+      </div>
+    </form>
+  </details>
+}
+
+export function JourneyOverview({ vocational, area, course, target, institution, offer, record, preparation, failed, still,
+  onArea, onCourse, onSelect, onTarget, onRecord, onReference, onRetry, onFinish }: {
+  vocational?: GeneralResult; area?: Trail; course: string; target: string; institution?: string; offer?: Institution
+  record?: AcademicRecord; preparation?: Preparation; failed: boolean; still: boolean
   onArea: (id: string) => void; onCourse: (course: string) => void; onSelect: (institution: Institution) => void
-  onToggle: (id: string) => void; onDiagnostic: () => void; onGoal: () => void
+  onTarget: (target: string) => void; onRecord: (record?: AcademicRecord) => void; onReference: (reference?: number) => void
+  onRetry: () => void; onFinish?: () => void
 }) {
   const recommended = vocational?.recommendations ?? []
   const recommendation = recommended.find(({ id }) => id === area?.id)
-  const leaders = recommended.filter(({ rank }) => rank === 1)
-  const Icon = area?.icons[0] ?? Compass
-  const priorities = studyPriorities(recent, subjects)
-  const goal = target.trim() ? Number(target.replace(',', '.')) : undefined
-  const comparable = goal !== undefined && Number.isFinite(goal) && goal > 0 && goal <= 1000 && grade !== undefined
+  const chosenCourse = offer?.course || course
+  const reference = preparation?.references[preparation.reference ?? -1]
+  const score = preparation?.current
+  const gap = preparation?.gap
+  const goal = preparation?.target ?? (target ? Number(target.replace(',', '.')) : undefined)
+  const priorities = preparation?.priorities ?? []
+  const priorityNames = priorities.map((id) => enemAreas.find((item) => item.id === id)?.short).filter(Boolean)
 
   return <>
-    <header className="journey-intro horizon-entry">
-      <p className="horizon-kicker">Seu futuro, um passo de cada vez</p>
-      <h1>Vamos construir seu futuro?</h1>
-      <p>{vocational ? 'Preparamos um caminho com base nos seus resultados.' : 'Explore graduações e comece sua preparação no seu ritmo.'}</p>
+    <header className="journey-intro prep-intro">
+      <p className="horizon-kicker">SEU PRÓXIMO CAPÍTULO</p>
+      <h1>Vamos construir seu futuro.</h1>
+      <p>Um caminho personalizado até a universidade.</p>
     </header>
-    <section className="horizon-hero journey-hero horizon-entry">
+    <section className="horizon-hero journey-hero prep-hero">
       <div className="horizon-hero-copy">
-        <p className="horizon-kicker">{recommendation?.rank === 1
-          ? (leaders.length > 1 ? 'Uma das suas maiores afinidades' : 'Sua maior afinidade')
-          : recommendation ? 'Afinidade recomendada' : 'Escolha uma área para explorar'}</p>
-        <h2>{area?.name ?? 'Descubra suas possibilidades'}</h2>
-        <p>{area?.summary ?? (vocational ? 'Nenhuma área atingiu o limite nesta avaliação. Escolha uma trilha para conhecer seus cursos.'
-          : 'Faça a avaliação vocacional para receber recomendações ou explore uma área agora.')}</p>
-        {recommendation && <>
-          <div className="horizon-score"><strong><InterestCounter score={recommendation.score} still={still} /></strong><span>/ 100</span></div>
-          <p className="horizon-score-label">Índice de interesse</p>
-          {!!recommendation.evidence.length && <details className="journey-hero-evidence">
-            <summary>Por que essa área apareceu?</summary><ul>{[...recommendation.evidence].sort((a, b) => b.value - a.value).slice(0, 3)
-              .map(({ id, prompt, value }) => <li key={id}>{prompt} <strong>{['Nenhum interesse', 'Pouco interesse', 'Interesse moderado', 'Muito interesse', 'Interesse muito alto'][value]}</strong></li>)}</ul>
-          </details>}
-        </>}
+        <p className="horizon-kicker">{chosenCourse ? 'Sua graduação escolhida' : recommendation?.rank === 1 ? 'Sua maior afinidade' : 'Explore uma área profissional'}</p>
+        <h2>{chosenCourse || area?.name || 'Descubra suas possibilidades'}</h2>
+        {chosenCourse && area && <p className="prep-area-name">{area.name}</p>}
+        <p>{area?.summary ?? 'Explore uma das 13 áreas, conheça seus cursos e encontre uma universidade.'}</p>
+        {chosenCourse && area && <p>{careerContext[area.id].study}</p>}
+        {recommendation && <div className="prep-affinity"><strong><InterestCounter score={recommendation.score} still={still} /> / 100</strong>
+          <span>Índice de interesse na área</span></div>}
+        {vocational && !recommended.length && <p>Nenhuma área atingiu o limite experimental de afinidade. Você pode explorar todas as trilhas.</p>}
         <div className="journey-pickers">
           <label>Área profissional <select value={area?.id ?? ''} onChange={(event) => onArea(event.target.value)}>
             <option value="">Selecione uma área</option>
@@ -72,62 +126,115 @@ export function JourneyOverview({ vocational, area, course, recent, subjects, ta
               .map((trail) => <option key={trail.id} value={trail.id}>{trail.name}</option>)}</optgroup>
           </select></label>
           <label>Graduação <select value={course} disabled={!area} onChange={(event) => onCourse(event.target.value)}>
-            <option value="">Escolha uma graduação</option>{area?.courses.map((name) => <option key={name}>{name}</option>)}
+            <option value="">Escolha uma graduação</option>
+            {course && !area?.courses.some((name) => name === course) && <option>{course}</option>}
+            {area?.courses.map((name) => <option key={name}>{name}</option>)}
           </select></label>
         </div>
+        {course && <a className="horizon-cta" href="#onde-estudar" onClick={(event) => {
+          event.preventDefault()
+          const catalog = document.getElementById('onde-estudar')
+          catalog?.focus({ preventScroll: true })
+          catalog?.scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' })
+        }}>Encontre sua universidade <ArrowUpRight size={16} aria-hidden="true" /></a>}
         {!vocational && <a className="horizon-cta" href="#">Fazer avaliação vocacional</a>}
       </div>
-      {area ? <CareerOrbit trail={area} /> : <span className="journey-hero-symbol"><Icon size={92} strokeWidth={1} aria-hidden="true" /></span>}
+      {area ? <CareerOrbit key={area.id} trail={area} /> : <Compass className="journey-hero-symbol" size={92} aria-hidden="true" />}
     </section>
 
-    <div className="journey-grid">
-      <GlassCard className="journey-card" id="desenvolver">
-        <div className="journey-card-heading"><ChartNoAxesColumnIncreasing aria-hidden="true" /><h2>O que você precisa desenvolver</h2></div>
-        {recent ? <>
-          <p>Veja o desempenho observado no diagnóstico e os conteúdos que merecem atenção.</p>
-          <div className="journey-bars">{axes.map(([label, disciplines]) => {
-            const parts = recent.breakdown.filter(({ discipline }) => (disciplines as readonly string[]).includes(discipline))
-            const answered = parts.reduce((sum, item) => sum + item.answered, 0)
-            const correct = parts.reduce((sum, item) => sum + item.correct, 0)
-            return answered >= 2 ? <div key={label} data-performance={correct === answered ? "strong" : correct === 0 ? "review" : "building"}><IndexBar label={label} score={100 * correct / answered} /></div>
-              : <p key={label}><strong>{label}</strong><br />{answered ? 'Evidência insuficiente' : 'Não avaliada neste diagnóstico'}</p>
-          })}</div>
-          <p><strong>Redação</strong><br />Produção textual não avaliada. Questões objetivas de argumentação e coesão não geram nota de redação.</p>
-          {!!priorities.length && <div className="journey-notice"><strong>Sua prioridade: {priorities[0][1].discipline}</strong>
-            <p>Para revisar: {priorities.filter(([, item]) => item.discipline === priorities[0][1].discipline).map(([, item]) => item.topic).join(', ')}.</p></div>}
-        </> : <p>Faça a avaliação acadêmica para saber quais conteúdos revisar. Você já pode explorar cursos e instituições.</p>}
-        <button type="button" className="secondary" onClick={onDiagnostic}>{recent ? 'Refazer diagnóstico' : 'Começar diagnóstico acadêmico'}</button>
-      </GlassCard>
+    <section className="prep-section" aria-labelledby="prep-title">
+      <h2 id="prep-title">Seu caminho até a universidade</h2>
+      {failed && <div className="journey-notice" role="alert">Não foi possível calcular a preparação. Suas informações foram mantidas.
+        {' '}<button type="button" className="secondary" onClick={onRetry}>Tentar novamente</button></div>}
+      <div className="prep-grid">
+        <GlassCard className="journey-card prep-goal" id="meta">
+          <h3><Target size={19} aria-hidden="true" /> Meta universitária</h3>
+          <p className="prep-number">{goal != null && Number.isFinite(goal) ? <>{formatIndex(goal)} <small>pontos</small></> : 'A definir'}</p>
+          {goal != null && <p className="journey-muted">{target ? 'Meta pessoal' : 'Referência histórica de ingresso'}</p>}
+          <p>{chosenCourse || 'Graduação a escolher'}{institution && <> · {institution}</>}</p>
+          {reference ? <>
+            <p>{reference.process} · {reference.edition} · {reference.competition_category}{reference.shift && ' · ' + reference.shift}</p>
+            <p>{reference.cutoff != null && <>Nota de corte histórica: {formatIndex(reference.cutoff)} · </>}<a href={reference.source} target="_blank" rel="noreferrer">Fonte oficial</a></p>
+          </> : <p className="journey-muted">Referência oficial de ingresso indisponível.</p>}
+          {(preparation?.references.length ?? 0) > 1 && <label>Referência de ingresso<select value={preparation?.reference ?? ''}
+            onChange={(event) => onReference(event.target.value ? Number(event.target.value) : undefined)}>
+            <option value="">Escolha uma referência</option>
+            {preparation?.references.map((item, index) => <option key={index} value={index}>
+              {item.process} · {item.edition} · {item.competition_category}{item.shift && ' · ' + item.shift}
+            </option>)}
+          </select></label>}
+          <details className="journey-disclosure"><summary>{target ? 'Editar meta pessoal' : 'Definir meta pessoal'}</summary>
+            <form className="result-actions" key={target} onSubmit={(event) => {
+              event.preventDefault()
+              onTarget(String(new FormData(event.currentTarget).get('target') ?? ''))
+              event.currentTarget.closest('details')?.removeAttribute('open')
+            }}>
+              <label>Meta em pontos<input name="target" type="number" min=".01" max="1000" step=".01" defaultValue={target} required /></label>
+              <AnimatedButton className="secondary" type="submit">Salvar meta</AnimatedButton>
+              {target && <AnimatedButton className="secondary" type="button" onClick={() => onTarget('')}>Remover meta</AnimatedButton>}
+            </form>
+          </details>
+        </GlassCard>
+        <GlassCard className="journey-card prep-performance">
+          <h3><GraduationCap size={19} aria-hidden="true" /> Desempenho acadêmico atual</h3>
+          {score != null ? <>
+            <p className="prep-number"><InterestCounter score={score} still={still} /> <small>pontos</small></p>
+            <p>{preparation?.method === 'weighted' ? 'Média ponderada com pesos do processo' : 'Média simples das cinco áreas'}</p>
+          </> : <p>{record ? 'Média acadêmica indisponível.' : 'Informe suas notas para acompanhar seu desempenho, se quiser.'}</p>}
+          {record && <p className="journey-muted">{record.origin === 'enem' ? 'ENEM informado pelo estudante' : 'Simulado externo informado pelo estudante'}</p>}
+          <ScoreForm record={record} onRecord={onRecord} />
+        </GlassCard>
+        <GlassCard className="journey-card prep-speed">
+          <h3>Preparação para a meta</h3>
+          <Gauge preparation={preparation} still={still} />
+          <p>{gap == null ? 'Defina uma meta e informe as notas para comparar.' : gap > 0
+            ? formatIndex(gap) + ' pontos até sua meta.' : 'Meta de nota atingida.'}</p>
+          <p className="journey-muted">Proporção da meta de nota. A aprovação depende do processo seletivo.</p>
+        </GlassCard>
+      </div>
+    </section>
 
-      <GlassCard className="journey-card" id="plano">
-        <div className="journey-card-heading"><BookOpen aria-hidden="true" /><h2>Seu caminho até a faculdade</h2></div>
-        {priorities.length ? <ol className="journey-priorities">{priorities.map(([id, item]) => <li key={id}>
-          <label className="selection"><input type="checkbox" checked={done.includes(id)} onChange={() => onToggle(id)} />
-            <span><strong>{item.topic}</strong><br />{item.discipline}</span></label>
-          <p>{item.explanation}</p>
-        </li>)}</ol> : <p>{recent ? 'As respostas com evidência suficiente ainda não apontam um conteúdo prioritário para revisão.' :
-          'Seu plano aparecerá depois do diagnóstico, a partir dos conteúdos em que você precisou de reforço.'}</p>}
-        {!!priorities.length && <p>{priorities.filter(([id]) => done.includes(id)).length} de {priorities.length} atividades concluídas.</p>}
-        {area && <p>Para {course || area.name}, vale conhecer: {careerContext[area.id].study}</p>}
-        <a href="https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem/provas-e-gabaritos" target="_blank" rel="noreferrer">Provas e gabaritos do Inep</a>
-      </GlassCard>
-    </div>
+    <section className="prep-section" aria-labelledby="priority-title">
+      <h2 id="priority-title">O que você precisa desenvolver</h2>
+      <div className="prep-priorities">
+        {enemAreas.map(({ id, label, Icon, topics }) => {
+          const detail = preparation?.areas.find((item) => item.id === id)
+          const grade = detail?.score ?? record?.scores[id]
+          const high = priorities.includes(id)
+          return <GlassCard className="journey-card prep-priority" key={id} data-priority={high}>
+            <h3><Icon size={19} aria-hidden="true" /> {label}</h3>
+            <p className="prep-number">{grade == null ? '—' : <>{formatIndex(grade)} <small>pontos</small></>}</p>
+            {grade != null && <div className="prep-area-track" role="meter" aria-label={label} aria-valuemin={0}
+              aria-valuemax={1000} aria-valuenow={grade}><m.span initial={still ? false : { scaleX: 0 }}
+                whileInView={{ scaleX: grade / 1000 }} viewport={{ once: true }} animate={still ? { scaleX: grade / 1000 } : undefined}
+                transition={{ duration: still ? 0 : .65 }} /></div>}
+            <p className="prep-priority-label">{detail?.below_minimum ? 'Abaixo do mínimo informado' :
+              high ? 'Prioridade de estudo' : grade == null ? 'Preparação geral' : 'Manter a prática'}</p>
+            <details className="journey-disclosure"><summary>Sugestões de estudo</summary>
+              <p>Conteúdos gerais: {topics}</p>
+              {detail?.weight != null && <p>Peso no processo: {formatIndex(detail.weight)}</p>}
+              {detail?.minimum != null && <p>Nota mínima da área: {formatIndex(detail.minimum)}</p>}
+              {detail?.possible_gain != null && <p>Uma melhora de até 50 pontos nesta área acrescentaria {formatIndex(detail.possible_gain)} à média, mantendo as demais notas.</p>}
+            </details>
+          </GlassCard>
+        })}
+      </div>
+    </section>
 
-    <InstitutionSearch key={course} course={course} selected={offer?.id} onSelect={onSelect} />
-
-    <GlassCard className="journey-card" id="meta">
-      <div className="journey-card-heading"><Target aria-hidden="true" /><h2>Sua meta universitária</h2></div>
-      <p><GraduationCap size={16} aria-hidden="true" /> {course || 'Graduação a escolher'}</p>
-      <p>{institution || 'Escolha uma instituição para orientar sua pesquisa.'}</p>
-      {offer?.cutoff != null && offer.cutoff_edition && offer.cutoff_category && offer.cutoff_source
-        ? <p>Referência histórica: {offer.cutoff} · {offer.cutoff_edition} · {offer.cutoff_category} · <a href={offer.cutoff_source}>Fonte</a></p>
-        : <p>Nota de corte histórica indisponível. Você pode definir uma meta pessoal.</p>}
-      {comparable ? <><p>Nota de referência informada: {formatIndex(grade!)} · Meta pessoal: {formatIndex(goal!)}.</p>
-        <p>{grade! >= goal! ? 'Você alcançou a referência pessoal nos dados informados.' :
-          'Faltam ' + formatIndex(goal! - grade!) + ' pontos para sua meta pessoal.'}</p>
-        <IndexBar label="Progresso até a meta pessoal" score={Math.min(100, 100 * grade! / goal!)} /></>
-        : <p><Sparkles size={16} aria-hidden="true" /> Registre uma nota de referência para acompanhar a distância até a meta.</p>}
-      <button type="button" className="secondary" onClick={onGoal}>Ajustar objetivo e notas</button>
+    <GlassCard className="journey-card prep-next">
+      <Compass size={25} aria-hidden="true" />
+      <div><h2>Seu próximo passo</h2>
+        <p>{chosenCourse ? 'Para explorar ' + chosenCourse + ', ' : ''}{priorityNames.length
+          ? 'concentre parte da prática em ' + priorityNames.join(' e ') + '. Essa sugestão considera suas notas e ' + (preparation?.method === 'weighted' ? 'os pesos ou critérios oficiais disponíveis.' : 'o efeito estimado na sua média.')
+          : gap != null && gap <= 0 ? 'sua média já alcança a meta escolhida. Continue praticando e confira os critérios do edital.'
+          : 'use as sugestões gerais para organizar sua preparação. Os dados disponíveis não identificam dificuldades individuais por assunto.'}</p>
+        {area && <p>{careerContext[area.id].study}</p>}
+      </div>
     </GlassCard>
+
+    <InstitutionSearch key={area?.id} course={course} selected={offer?.id} onSelect={onSelect} still={still} />
+    {onFinish && <footer className="prep-footer"><AnimatedButton type="button" className="secondary" onClick={onFinish}>
+      <LogOut size={18} aria-hidden="true" /> Finalizar jornada
+    </AnimatedButton></footer>}
   </>
 }

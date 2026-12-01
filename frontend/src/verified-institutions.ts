@@ -9,6 +9,7 @@ function offers(code: string, name: string, city: string | null, state: string, 
   courses: readonly Course[], modality: string | null = null): Institution[] {
   return courses.map(([course, degree, website], index) => ({
     id: 'official-' + code + '-' + (index + 1), name, course, city, state, category: 'Pública',
+    ...(code === 'ufmg-bh' ? { ies_code: '575', city_code: '3106200', acronym: 'UFMG' } : {}),
     modality, degree: degree ?? null, campus: null, status: null, admission: null,
     cutoff: null, cutoff_edition: null, cutoff_category: null, cutoff_source: null,
     website: website ?? catalog,
@@ -50,3 +51,13 @@ export const verifiedInstitutions: Institution[] = [
     ['Engenharia de Software', undefined, 'https://software.unb.br/apresentacao-2/'],
   ]),
 ]
+
+// Publicação institucional complementar, mantida separada dos registros do Censo.
+export const uniriosOffer: Institution = {
+  id: 'official-unirios-73140', ies_code: '2222', course_code: '73140', acronym: 'UniRios',
+  name: 'Centro Universitário do Rio São Francisco (UniRios)', course: 'Sistema de Informação',
+  city: 'Paulo Afonso', city_code: '2924009', state: 'BA', category: 'Privada',
+  modality: 'Presencial', degree: 'Bacharelado', duration: '8 semestres (4 anos)',
+  campus: null, status: null, admission: null, cutoff: null, cutoff_edition: null, cutoff_category: null, cutoff_source: null,
+  website: 'https://www.unirios.edu.br/graduacao/sistema-de-informacao',
+}

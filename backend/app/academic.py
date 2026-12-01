@@ -1,8 +1,12 @@
 ﻿from collections import defaultdict
 from typing import Annotated, Literal
+from math import isfinite
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
+from .institutions import snapshot
+from .selection_catalog import Area as EnemArea, Score, admissions_for
 
 VERSION = "diagnostico-1"
 EXTENDED = "diagnostico-2"
@@ -112,3 +116,60 @@ def project_goal(body: GoalProjection, response: Response):
         return {"current": None, "gap": None, "reason": "A soma dos pesos precisa ser positiva."}
     current = sum(score * weight for score, weight in grades) / total
     return {"current": round(current, 2), "gap": round(body.target - current, 2), "reason": None}
+
+
+AREAS = ("matematica", "natureza", "linguagens", "humanas", "redacao")
+
+
+class Preparation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scores: dict[EnemArea, Score] = Field(default_factory=dict)
+    target: Annotated[float, Field(gt=0, le=1000, allow_inf_nan=False)] | None = None
+    offer_id: Annotated[str, Field(max_length=250)] | None = None
+    reference: Annotated[int, Field(ge=0, le=1000)] | None = None
+
+
+@router.post("/preparation")
+def preparation(body: Preparation, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    references = []
+    if body.offer_id and not body.offer_id.startswith("official-"):
+        with snapshot() as (db, _):
+            offer = db.execute(
+                "SELECT ies_code, course_code, campus_code FROM institutions WHERE id = ?", (body.offer_id,),
+            ).fetchone() if db else None
+        if offer:
+            try:
+                references = [item for item in admissions_for(offer["course_code"])
+                              if (item.ies_code, item.course_code, item.campus_code)
+                              == (offer["ies_code"], offer["course_code"], offer["campus_code"])]
+            except (ValueError, OSError):
+                raise HTTPException(503, "A fonte de referências de ingresso está indisponível.") from None
+    selected = body.reference if body.reference is not None else (0 if len(references) == 1 else None)
+    reference = references[selected] if selected is not None and selected < len(references) else None
+    declared = reference.enem_weights if reference else {}
+    weighted = (set(declared) == set(AREAS)
+                and all(isfinite(weight) and weight >= 0 for weight in declared.values())
+                and any(declared.values()))
+    weights = declared if weighted else dict.fromkeys(AREAS, 1)
+    target = body.target if body.target is not None else reference.cutoff if reference else None
+    complete = set(body.scores) == set(AREAS)
+    total = sum(weights.values())
+    mean = sum(body.scores[area] * weights[area] for area in AREAS) / total if complete else None
+    gap = round(target - mean, 2) if target is not None and mean is not None else None
+    details = []
+    for area in AREAS:
+        score = body.scores.get(area)
+        minimum = reference.minimum_scores.get(area) if reference else None
+        gain = min(50, 1000 - score) * weights[area] / total if complete else None
+        details.append({"id": area, "score": score, "weight": declared.get(area),
+                        "minimum": minimum, "below_minimum": minimum is not None and score is not None and score < minimum,
+                        "possible_gain": round(gain, 2) if gain is not None else None})
+    ordered = sorted(details, key=lambda item: (item["below_minimum"],
+                     min(item["possible_gain"] or 0, gap) if gap is not None and gap > 0 else 0,
+                     item["possible_gain"] or 0), reverse=True)
+    priorities = [item["id"] for item in ordered if item["below_minimum"] or (gap is not None and gap > 0
+                  and (item["possible_gain"] or 0) > 0)][:2]
+    return {"current": round(mean, 2) if mean is not None else None,
+            "method": "weighted" if weighted else "simple", "gap": gap, "target": target,
+            "areas": details, "priorities": priorities, "references": references, "reference": selected if reference else None}

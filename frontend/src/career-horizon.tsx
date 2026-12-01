@@ -62,11 +62,11 @@ const dimensions: Record<string, string> = {
   C: 'Organizar informações, seguir processos e acompanhar detalhes.',
 }
 
-export function CareerHorizon({ result, items, heading, dark, still, selection, nextArea, onToggle, onStart, onForget, onOpen }: {
+export function CareerHorizon({ result, items, heading, dark, still, selection, nextArea, onToggle, onStart, onForget, onRestart, onOpen }: {
   result: GeneralResult; items: RankedTrail[]; heading: RefObject<HTMLHeadingElement | null>
   dark: boolean; still: boolean; selection: string[]; nextArea?: Trail
   onToggle: (id: string, checked: boolean) => void; onStart: () => void
-  onForget: () => void; onOpen: () => void
+  onForget: () => void; onRestart: () => void; onOpen: () => void
 }) {
   const leaders = items.filter(({ rank }) => rank === 1)
   const rest = items.filter(({ rank }) => rank !== 1)
@@ -156,7 +156,7 @@ export function CareerHorizon({ result, items, heading, dark, still, selection, 
         {nextArea && <a className="primary action-link" href={'#/aprofundar/' + nextArea.id}>Continuar em {nextArea.name}</a>}
         <a className="primary action-link" href="#/jornada">Iniciar preparação universitária</a>
         <a className="secondary action-link" href="#/trilhas">Explorar outras áreas profissionais</a>
-        <a className="secondary action-link" href="#">Reavaliar meus interesses</a>
+        <AnimatedButton className="secondary" type="button" onClick={onRestart}>Reiniciar avaliação</AnimatedButton>
         <button className="horizon-link-button" type="button" onClick={onForget}>Apagar resultados desta aba</button>
       </div>
     </footer>

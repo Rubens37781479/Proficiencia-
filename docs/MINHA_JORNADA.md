@@ -1,41 +1,79 @@
 ﻿# Minha Jornada — orientação e preparação universitária
 
-A página `#/jornada` usa o resultado vocacional já validado e o último diagnóstico acadêmico salvo na aba. Uma líder única é apresentada automaticamente. Quando há empate, o estudante escolhe a área. O seletor permite explorar as 13 áreas e suas graduações mesmo sem avaliação. A escolha muda o tema geral através do mesmo sistema de temas e Career Wave do Career Horizon.
+A Jornada permite escolher uma das 13 áreas, selecionar uma graduação e encontrar cursos e instituições. Uma afinidade líder única é selecionada automaticamente. Em caso de empate, o estudante escolhe uma área. As notas e a meta são opcionais. O painel pode ser usado mesmo sem completar a avaliação vocacional.
 
-O painel principal contém afinidade e evidências, desempenho, plano automático, pesquisa de instituições e meta. O diagnóstico e as ferramentas de comparação, planejamento manual, notas e histórico abrem sob demanda. Minha Jornada, trilhas, questionário vocacional e Career Horizon compartilham a navegação existente.
+## Preparação para o ENEM
 
-## Avaliação e prioridades
+`POST /api/academic/preparation` calcula a média após receber notas válidas para as cinco áreas. A média simples é usada quando não existe um conjunto íntegro de pesos oficiais para a referência selecionada. O velocímetro mostra a proporção da meta de nota, com um estado informativo enquanto faltarem notas ou meta. Notas declaradas e notas de simulado ficam identificadas no painel. Respostas vocacionais e acertos do diagnóstico acadêmico não entram no cálculo.
 
-`GET /api/academic/questionnaire?version=diagnostico-2` fornece 22 questões autorais de níveis introdutório e intermediário. O filtro `discipline` continua disponível. `POST /api/academic/evaluations` corrige as alternativas por versão e retorna acertos, disciplina, tópico e explicação. A versão antiga continua disponível para os registros anteriores. As questões avaliam apenas a evidência observada e não substituem uma avaliação educacional formal ou o ENEM.
+As prioridades consideram mínimos do edital quando disponíveis, distância até a meta e o efeito de uma melhora de até 50 pontos em cada área, com as demais notas mantidas. Os conteúdos dos cards são sugestões gerais de estudo. Os endpoints anteriores de diagnóstico seguem disponíveis no servidor.
 
-As barras agregam disciplinas por eixo usando `100 × acertos / respostas`. São exigidas duas respostas para apresentar um índice. A produção textual aparece como não avaliada. Questões objetivas de coesão e argumentação podem orientar prática, mas não geram nota de redação. O plano usa tópicos respondidos incorretamente em disciplinas com ao menos duas respostas. Ordena pela proporção de acertos, com um ajuste de 0,15 para disciplinas relevantes à graduação, e preserva conclusões por disciplina e tópico. Os feedbacks são explicações autorais das questões e os links para materiais públicos apontam ao Inep. [Provas e gabaritos](https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem/provas-e-gabaritos)
+O backend pode receber referências oficiais em um arquivo JSON local pelo ambiente `PROFICIENCIA_ADMISSIONS_FILE`. Use uma lista de registros com `ies_code`, `course_code`, `campus_code`, `edition`, `shift`, `competition_category`, `process` e `source` com link HTTPS. Inclua `cutoff`, `enem_weights` e `minimum_scores` somente quando publicados para a mesma referência. O cálculo cruza a instituição, o curso e o código do local de oferta da base importada. Os mapas usam as chaves `matematica`, `natureza`, `linguagens`, `humanas` e `redacao`. Esta instalação não possui arquivo de referências carregado.
 
-A meta pessoal usa a diferença aritmética para a nota de referência informada ou para a média ponderada de registros selecionados. A projeção do servidor exige pesos explicitamente fornecidos com soma positiva. A interface separa as origens e edições dos registros e não converte acertos em notas oficiais. A referência histórica de um processo seletivo exige fonte, edição e modalidade de concorrência antes de aparecer. Nenhuma nota de corte foi carregada nesta instalação. [Como o Inep calcula as notas](https://www.gov.br/inep/pt-br/centrais-de-conteudo/acervo-linha-editorial/publicacoes-institucionais/avaliacoes-e-exames-da-educacao-basica/entenda-a-sua-nota-no-enem-guia-do-participante)
+## Finalização e computadores compartilhados
+
+O botão **Finalizar jornada** abre um resumo e permite baixá-lo em texto. O arquivo permanece onde o navegador o salvou, inclusive após encerrar a experiência. A confirmação remove nome, resultados, rascunhos, progresso das práticas, metas, notas e preferências desta experiência. A desmontagem cancela as consultas acadêmicas e do catálogo em andamento. A limpeza acontece antes de finalizar a animação. O servidor processa as notas para responder à consulta e não mantém uma conta ou sessão do estudante.
 
 ## Catálogo oficial e atualização
 
-Foi verificada a publicação do Censo da Educação Superior de 2025 e 2024 no Inep e a alternativa de graduações em CSV do portal MEC. Os downloads do Inep foram interrompidos e o CSV alternativo respondeu 403 nesta execução. O catálogo oficial permanece indisponível na interface atual. O estudante ainda pode consultar o e-MEC pelo link contextual. [Microdados do Inep](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior) · [Cursos de graduação no Portal de Dados Abertos do MEC](https://dadosabertos.mec.gov.br/indicadores-sobre-ensino-superior/item/183-cursos-de-graduacao-do-brasil) · [Cadastro e-MEC](https://www.gov.br/mec/pt-br/politica-regulacao-supervisao-educacao-superior/cadastro-nacional-de-cursos-e-ies)
+A edição mais recente publicada pelo Inep é a de 2025. O importador lê os cadastros de instituições e cursos da mesma edição. Consulte o dicionário que acompanha o ZIP antes de adotar outra edição. A última tentativa nesta instalação falhou no download, então ainda não há uma base nacional importada. [Microdados oficiais do Inep](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior)
 
-A partir do ZIP do Inep, execute este comando na raiz do projeto. Ajuste o ano e caminho à edição efetivamente obtida.
+Baixe o ZIP de 2025 pela página do Inep e execute na raiz do projeto:
 
 ```powershell
-.\.venv\Scripts\python.exe backend/scripts/import_institutions.py --year 2025 --zip caminho-do-arquivo.zip
+.\.venv\Scripts\python.exe backend/scripts/import_institutions.py --year 2025 --zip "$env:USERPROFILE\Downloads\microdados_censo_educacao_superior_2025.zip"
 ```
 
-O importador também aceita `--ies` e `--courses` para os CSVs oficiais extraídos. Ele verifica colunas, normaliza referências e substitui o SQLite somente após carga não vazia, registrando ano, fonte e data de importação. A revisão deve ser repetida a cada nova publicação. PostgreSQL e os dados locais de estudantes não passam por migração. Um caminho alternativo pode ser configurado com `PROFICIENCIA_INSTITUTIONS_DB`.
+Se o ZIP já estiver extraído, informe os CSVs oficiais com `--ies` e `--courses` no lugar de `--zip`. O importador reconhece UTF-8 com ou sem BOM e Windows-1252. Ele valida cabeçalhos e o ano quando informado, cruza `CO_IES`, preserva `CO_CURSO`, código CINE e dados geográficos, e deduplica por instituição, curso, município, local e modalidade. O município da sede vem do cadastro de instituições. O município de oferta vem do cadastro de cursos. Campos sem correspondência confirmada ficam nulos. A modalidade semipresencial é reconhecida quando o rótulo consta no CSV. A edição 2025 introduziu esse formato, mas o código numérico do arquivo ainda precisa ser conferido no dicionário distribuído com o ZIP. [Manual do módulo curso do Inep](https://download.inep.gov.br/pesquisas_estatisticas_indicadores_educacionais/censo_da_educacao_superior/orientacoes/manuais/manual_curso_2025.pdf)
 
-`GET /api/institutions?course=Psicologia` aceita `state`, `city`, `name`, `category`, `modality`, `admission`, `cutoff` e `page`. Retorna nove itens por página. O estado `unavailable` representa a ausência da base e `ready` com resultado zero indica uma busca sem ofertas. Os campos ausentes na fonte ficam nulos. Notas de corte, pesos oficiais, bolsas por instituição e regras de ingresso dependem de bases específicas verificáveis e não são inferidos a partir do Censo.
+O catálogo usa o SQLite já adotado no projeto como uma base de leitura. Os índices cobrem código de curso, título normalizado, UF, município e ordenação. A atualização prepara a nova base no mesmo diretório, verifica sua integridade e só então substitui a anterior. Um erro preserva o arquivo válido. Bases do importador anterior continuam consultáveis com os campos que já possuíam. Em produção, monte o SQLite em volume persistente de leitura para o FastAPI e execute o importador separadamente. PostgreSQL, SQLAlchemy e Alembic só se justificam se o catálogo passar a exigir escrita concorrente ou um serviço de banco compartilhado. Para caminho alternativo, combine `--output` no importador e `PROFICIENCIA_INSTITUTIONS_DB` no servidor.
+
+O cache de localidades inclui as 27 UFs e 5.571 municípios da API do IBGE, obtidos em 01/12/2026. O FastAPI consulta a cópia local. Para atualizá-la, execute o comando abaixo. Em produção, configure `--output` e `PROFICIENCIA_IBGE_CACHE` com o mesmo caminho. Uma atualização inválida preserva o cache anterior. [API de Localidades do IBGE](https://servicodados.ibge.gov.br/api/docs/localidades)
+
+```powershell
+.\.venv\Scripts\python.exe backend/scripts/update_ibge_localities.py
+```
+
+### Endpoints
+
+Todos os caminhos abaixo começam em `/api/institutions` e aparecem no Swagger em `/docs`.
+
+| Caminho | Consulta |
+| --- | --- |
+| `GET /api/institutions` | Ofertas por `course`, `state`, `city` ou `city_code`, `name`, `category`, `modality`, `admission`, `cutoff`, `order`, `page` e `page_size` |
+| `GET /providers` | Instituições agrupadas por código, com busca por nome, sigla, código ou UF da sede |
+| `GET /courses` | Cursos por título ou código, com paginação |
+| `GET /courses/{code}` | Registros de um curso e referências de seleção quando integradas |
+| `GET /states` | Estados e Distrito Federal, do cache IBGE |
+| `GET /municipalities?state=BA` | Municípios da UF selecionada, do cache IBGE |
+| `GET /modalities` | Modalidades reconhecidas |
+| `GET /locations` | Locais de oferta identificados no Censo, com filtro por UF e paginação |
+| `GET /geography?course=Psicologia&state=MG` | UFs com registros do curso e cidades com ofertas na UF selecionada |
+
+A busca ignora caixa, acentos e pontuação. Os aliases em `backend/app/institutions.py` resolvem títulos equivalentes, incluindo singular e plural de Sistemas de Informação. Se não houver título exato, nomes próximos aparecem como sugestões separadas. Ciência da Computação e Engenharia de Software seguem independentes.
+
+O contador usa `institution_total` para contar códigos distintos de IES depois dos filtros. `total` continua representando os registros paginados de oferta. O seletor de cidades usa os registros existentes do curso e os códigos do cache do IBGE. A opção de explorar cidades próximas usa a Região Geográfica Imediata do IBGE quando esse vínculo está disponível, sem pedir GPS. Sem a base do Inep, os seletores geográficos permanecem disponíveis por meio do IBGE e a interface identifica a lista complementar como parcial.
+
+### Fotografias e favoritos
+
+Os cards consultam `frontend/public/university-media/index.json` de forma assíncrona. As chaves usam código da IES e código IBGE ou nome normalizado da cidade. As imagens aprovadas são servidas pelo próprio frontend com carregamento tardio. Para incluir uma imagem, registre autoria, fonte e licença no manifesto e publique a mídia local. A fotografia da Reitoria da UFMG, campus Pampulha, é de Galabel Morea, licenciada em CC BY-SA 4.0. O card usa uma composição temática quando o arquivo está ausente ou falha. [Arquivo original no Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Entranda_principal_da_Reitoria_UFMG_2023.jpg) · [Licença CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+Favoritos ficam na sessão da aba até a finalização da Jornada. A comparação aceita até três registros e exibe referências de ingresso correspondentes à instituição, ao curso e ao local de oferta quando configuradas no servidor.
+
+### O caso UniRios
+
+A instituição publica o curso presencial de bacharelado **Sistema de Informação** em Paulo Afonso, Bahia, com duração de oito semestres. O extrato institucional de diplomas informa o código da IES **2222** e o código de curso **73140**. A página mostra essa referência com atribuição institucional quando a base está indisponível ou a consulta não encontra correspondência. Ela não integra o SQLite do Inep. [Página da graduação](https://www.unirios.edu.br/graduacao/sistema-de-informacao) · [Extrato institucional de diplomas, pág. 8](https://www.unirios.edu.br/arquivos/files/nae/extrato_registro_de_diplomas/2025.05.16_extrato_de_registro_de_diplomas.pdf#page=8)
+
+A presença de **73140** na edição do Inep de 2025 permanece pendente devido à falha no download. Após a importação, consulte `GET /api/institutions/courses/73140` e confirme o código da IES, a UF `BA` e o município IBGE `2924009`. Um registro pode variar entre edições e uma consulta vazia indica somente que a combinação não foi localizada na base. Confirme situação, local de oferta e vagas atuais no [Cadastro e-MEC](https://emec.mec.gov.br/) e com a instituição.
+
+### Cobertura e processos seletivos
+
+A interface distingue base ainda não importada, falha de comunicação, indisponibilidade do SQLite, cobertura por UF incompleta e consulta vazia. Referências complementares ficam identificadas como lista parcial. Os dados censitários são históricos e uma linha sem município de oferta não identifica um polo. A página da instituição ou o edital vigente permite confirmar as vagas atuais.
+
+O contrato em `backend/app/selection_catalog.py` separa instituição, curso, campus, processo, edição, turno, modalidade de concorrência, nota e pesos oficiais. Esta instalação ainda não tem uma fonte de admissões integrada. A ausência de nota de corte não exclui registros da busca padrão.
 
 ## Privacidade e validação
 
-A pesquisa de instituições usa apenas curso e filtros públicos. Não envia localização precisa, nome ou notas do estudante. O catálogo é um SQLite local de consulta, sem cadastro de estudantes. Metas, notas e conclusões ficam na sessão da aba e podem ser apagadas nas ferramentas da Jornada. Para uso em escola, permanecem necessárias revisão pedagógica e avaliação institucional de privacidade, retenção, consentimento quando aplicável e controles de acesso. Veja [Segurança e privacidade](SEGURANCA_LGPD.md).
+A pesquisa de instituições usa apenas curso e filtros públicos. Não envia localização precisa, nome ou notas do estudante. O catálogo é um SQLite local de consulta, sem cadastro de estudantes. Metas e notas ficam na sessão da aba até o encerramento da jornada. Para uso em escola, permanecem necessárias revisão pedagógica e avaliação institucional de privacidade, retenção, consentimento quando aplicável e controles de acesso. Veja [Segurança e privacidade](SEGURANCA_LGPD.md).
 
 Os testes do importador usam arquivos pequenos declaradamente sintéticos para validar correspondência, filtros e ausência de dados. A aplicação não carrega esses arquivos. A disponibilidade e a cobertura do ZIP nacional precisam ser verificadas com a primeira carga real.
-
-## Arquivos e resultados de testes
-
-A interface nova está em `frontend/src/journey-overview.tsx`, `institution-search.tsx` e `journey.css`. `academic-journey.tsx` preserva a sessão e as ferramentas acadêmicas. `main.tsx` conecta o tema da Jornada, e `career-horizon.tsx` compartilha a órbita e o contador. O backend acrescenta `backend/app/institutions.py` e `backend/scripts/import_institutions.py`, com testes em `backend/tests/test_institutions.py`. As questões novas ficam em `backend/app/academic.py`. Nenhuma dependência foi adicionada.
-
-Passaram 36 testes Python, 7 testes Node e 15 cenários no Edge. Os percursos da Jornada e do Career Horizon foram repetidos após a revisão visual. O TypeScript e o build de produção passaram. O projeto não tem uma tarefa de lint configurada. Houve conferência visual no Edge em desktop e celular, incluindo contraste dos seletores. O desempenho em computadores escolares e a cobertura real do catálogo continuam pendentes de validação.
-
-Quando a API está indisponível ou a base nacional ainda não foi importada, Minha Jornada oferece uma lista parcial com ao menos uma oferta por graduação cadastrada. As ofertas estão em `frontend/src/verified-institutions.ts`, com links para os catálogos ou páginas de curso das universidades. Os filtros funcionam dentro da amostra. Uma consulta respondida pela base nacional continua usando essa base, inclusive quando os filtros retornam zero. [UFMG](https://www.ufmg.br/prograd/belo-horizonte/) · [UFSC](https://guiadecursos.ufsc.br/listagem/) · [USP](https://www5.usp.br/ensino/graduacao/) · [UnB](https://unb.br/graduacao/cursos)

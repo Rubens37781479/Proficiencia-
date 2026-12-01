@@ -11,13 +11,14 @@ type AssessmentProps = {
   mode?: "breve" | "foco"
   onGeneral: (result: GeneralResult, choices: string[]) => void
   onSupplement: (result: SupplementResult) => void
+  onProgress: (progress?: { answered: number; total: number }) => void
 }
 
 function focusQuestion(heading: HTMLHeadingElement | null) {
   heading?.focus()
 }
 
-export function Assessment({ area, name, mode, onGeneral, onSupplement }: AssessmentProps) {
+export function Assessment({ area, name, mode, onGeneral, onSupplement, onProgress }: AssessmentProps) {
   const [survey, setSurvey] = useState<Questionnaire>()
   const [answers, setAnswers] = useState<Answers>({})
   const [step, setStep] = useState(0)
@@ -32,6 +33,14 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
   const reducedMotion = useReducedMotion() === true
   const areaId = area?.id
   const key = 'proficiencia:rascunho:' + (areaId ?? 'geral')
+  const answered = survey ? assessmentProgress(survey, answers) : 0
+  const total = survey?.questions.length ?? 0
+
+  useEffect(() => {
+    onProgress(total ? { answered, total } : undefined)
+  }, [answered, total, onProgress])
+
+  useEffect(() => () => onProgress(undefined), [onProgress])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -90,7 +99,6 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
 
   const currentSurvey = survey
   const question = currentSurvey.questions[step]
-  const answered = assessmentProgress(currentSurvey, answers)
   const last = step === currentSurvey.questions.length - 1
 
   async function next(event: FormEvent<HTMLFormElement>) {
@@ -108,17 +116,16 @@ export function Assessment({ area, name, mode, onGeneral, onSupplement }: Assess
     if (answered !== currentSurvey.questions.length) return
 
     const controller = new AbortController()
-    const origin = location.hash
     inFlight.current = controller
     setSubmitting(true)
     setSubmitError('')
     try {
       if (areaId) {
         const result = await api.supplement(areaId, currentSurvey, answers, controller.signal)
-        if (!controller.signal.aborted && location.hash === origin) { clearDraft(); onSupplement(result) }
+        if (!controller.signal.aborted) { clearDraft(); onSupplement(result) }
       } else {
         const result = await api.general(currentSurvey, answers, controller.signal)
-        if (!controller.signal.aborted && location.hash === origin) { clearDraft(); onGeneral(result, currentSurvey.choices) }
+        if (!controller.signal.aborted) { clearDraft(); onGeneral(result, currentSurvey.choices) }
       }
     } catch (error) {
       if (controller.signal.aborted) return

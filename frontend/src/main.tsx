@@ -11,7 +11,9 @@ import { careerTheme, themeStyle } from './career-themes'
 import { Navbar, type PageSection } from './navbar'
 import { domMax, LazyMotion, LayoutGroup, MotionConfig, useReducedMotion } from 'motion/react'
 import { CareerRevealAnimation } from './career-reveal'
-import { AcademicJourney } from './academic-journey'
+import { AcademicJourney, journeyKey, readJourney } from './academic-journey'
+import { favoritesKey } from './institution-search'
+import { EndingGlow, JourneyFarewell } from './journey-farewell'
 import { CareerPractice } from './career-practice'
 import { CareerHorizon, IndexBar } from './career-horizon'
 import { HorizonDetails } from './horizon-details'
@@ -20,11 +22,23 @@ import './career-horizon.css'
 
 type Session = {
   general?: { name: string; result: GeneralResult; choices: string[] }
+  active?: { route: '#/questionario'; name: string } | { route: `#/aprofundar/${string}` }
   supplements: Record<string, SupplementResult>
   queue: string[]
 }
 
 const sessionKey = 'proficiencia:avaliacao-v2'
+const draftPrefix = 'proficiencia:rascunho:'
+
+function isCompletedRoute(route: string) {
+  return route === '#/jornada' || route === '#/resultado' || route.startsWith('#/resultado/')
+    || route === '#/trilhas' || trails.some(({ id }) => ['#/trilhas/', '#/aprofundar/', '#/aprofundamento/']
+      .some((prefix) => route === prefix + id))
+}
+
+function clearAssessmentDraft(area = 'geral') {
+  try { sessionStorage.removeItem(draftPrefix + area) } catch { /* Optional draft. */ }
+}
 
 function loadSession(): Session {
   try {
@@ -34,12 +48,25 @@ function loadSession(): Session {
       if (session && Array.isArray(session.queue) && session.queue.every((id) => typeof id === 'string')
           && session.supplements && Object.values(session.supplements).every(isSupplementResult)
           && (!session.general || (typeof session.general.name === 'string'
-            && Array.isArray(session.general.choices) && isGeneralResult(session.general.result)))) return session
+            && Array.isArray(session.general.choices) && isGeneralResult(session.general.result)))) {
+        const active = session.active
+        if (active?.route === '#/questionario' && typeof active.name === 'string' && active.name.trim()) {
+          delete session.general
+        } else if (!trails.some(({ id }) => active?.route === '#/aprofundar/' + id)) {
+          delete session.active
+        }
+        return session
+      }
     }
   } catch {
     // Results remain available in memory if storage is unavailable.
   }
-  return { supplements: {}, queue: [] }
+  const session: Session = { supplements: {}, queue: [] }
+  try {
+    const name = sessionStorage.getItem('proficiencia:rascunho-nome')?.trim()
+    if (name && sessionStorage.getItem(draftPrefix + 'geral')) session.active = { route: '#/questionario', name }
+  } catch { /* Optional legacy draft. */ }
+  return session
 }
 
 function TrailArt({ trail }: { trail: Trail }) {
@@ -78,18 +105,19 @@ function TrailContent({ trail, metadata }: { trail: Trail; metadata?: AreaMetada
 }
 
 function App() {
-  const [route, setRoute] = useState(location.hash)
+  const [requestedRoute, setRequestedRoute] = useState(location.hash)
   const [revealPhase, setRevealPhase] = useState<"opening" | "wave">()
   const finishReveal = useCallback(() => setRevealPhase(undefined), [])
   const beginWave = useCallback(() => setRevealPhase("wave"), [])
   const reducedMotion = useReducedMotion()
   const [journeyTheme, setJourneyTheme] = useState<string>()
+  const [journeyVersion, setJourneyVersion] = useState(0)
+  const [farewell, setFarewell] = useState(false)
+  const [ending, setEnding] = useState<{ trail?: Trail; dark: boolean }>()
   const [query, setQuery] = useState('')
   const [session, setSession] = useState(loadSession)
-  const [name, setName] = useState(() => {
-    try { return sessionStorage.getItem('proficiencia:rascunho-nome') ?? session.general?.name ?? '' }
-    catch { return session.general?.name ?? '' }
-  })
+  const [name, setName] = useState('')
+  const [progress, setProgress] = useState<{ answered: number; total: number }>()
   const [selection, setSelection] = useState<string[]>([])
   const [metadata, setMetadata] = useState<Record<string, AreaMetadata>>({})
   const [dark, setDark] = useState(() => localStorage.getItem('proficiencia:tema') === 'escuro')
@@ -97,6 +125,10 @@ function App() {
   const heading = useRef<HTMLHeadingElement>(null)
   const resultScroll = useRef<number>(0)
 
+  const route = session.active?.route ?? (
+    revealPhase || (session.general && !isCompletedRoute(requestedRoute)) ? '#/resultado'
+      : requestedRoute === '#/questionario' ? '' : requestedRoute
+  )
   const trail = trails.find((item) => route === '#/trilhas/' + item.id)
   const supplementTrail = trails.find((item) => route === '#/aprofundar/' + item.id)
   const supplementResultTrail = trails.find((item) => route === '#/aprofundamento/' + item.id)
@@ -104,7 +136,8 @@ function App() {
   const resultRoute = route === '#/resultado' || route.startsWith('#/resultado/')
   const general = resultRoute ? session.general : undefined
   const showCatalog = route === '#/trilhas'
-  const showQuestions = route === '#/questionario' && name.trim().length > 0
+  const generalDraft = session.active?.route === '#/questionario' ? session.active : undefined
+  const showQuestions = !!generalDraft
   const showJourney = route === '#/jornada'
   const section: PageSection = showJourney ? 'journey' : trail || showCatalog ? 'trails'
     : general || supplement ? 'result'
@@ -124,24 +157,64 @@ function App() {
   const resultTheme = leaders.length === 1 && (!revealing || simplified || revealPhase === 'wave')
     ? leaders[0].id : undefined
   const pageTheme = careerTheme((showJourney ? journeyTheme : undefined) ?? resultDetail?.id ?? trail?.id ?? supplementTrail?.id ?? (supplement ? supplementResultTrail?.id : resultTheme))
+  const affinityLeaders = session.general?.result.recommendations.filter(({ rank }) => rank === 1)
+  const islandTheme = affinityLeaders?.length === 1 && (!revealing || simplified || revealPhase === 'wave')
+    ? careerTheme(affinityLeaders[0].id) : undefined
+  const farewellJourney = farewell ? readJourney() : undefined
+  const farewellTrail = trails.find(({ id }) => id === (farewellJourney?.areaId || affinityLeaders?.[0]?.id))
+  const affinity = affinityLeaders?.map(({ id }) => trails.find((trail) => trail.id === id)?.name).filter(Boolean).join(' e ') ?? ''
 
   useEffect(() => {
-    const update = () => {
-      if (location.hash !== '#/resultado') setRevealPhase(undefined)
-      setRoute(location.hash)
+    const update = () => setRequestedRoute(location.hash)
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      // A frozen document can predate the cleanup performed in another history entry.
+      setSession(loadSession())
+      setRequestedRoute(location.hash)
+      setName('')
+      setFarewell(false)
+      setEnding(undefined)
+      setRevealPhase(undefined)
+      setJourneyTheme(undefined)
+      setJourneyVersion((version) => version + 1)
     }
     window.addEventListener('hashchange', update)
-    return () => window.removeEventListener('hashchange', update)
+    window.addEventListener('pageshow', restore)
+    return () => {
+      window.removeEventListener('hashchange', update)
+      window.removeEventListener('pageshow', restore)
+    }
   }, [])
 
   useEffect(() => {
+    if (route !== requestedRoute && location.hash === requestedRoute) {
+      history.replaceState(history.state, '', route || location.pathname + location.search)
+      setRequestedRoute(route)
+    }
+  }, [route, requestedRoute])
+
+  useEffect(() => {
+    if (supplementTrail && !session.active) {
+      setSession((current) => ({ ...current, active: { route: `#/aprofundar/${supplementTrail.id}` } }))
+    }
+  }, [supplementTrail, session.active])
+
+  useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    localStorage.setItem('proficiencia:tema', dark ? 'escuro' : 'claro')
   }, [dark])
 
   useEffect(() => {
+    if (!ending) return
+    const timer = window.setTimeout(() => {
+      setEnding(undefined)
+      document.getElementById('name')?.focus({ preventScroll: true })
+    }, 900)
+    return () => window.clearTimeout(timer)
+  }, [ending])
+
+  useEffect(() => {
     try {
-      if (session.general || Object.keys(session.supplements).length || session.queue.length) {
+      if (session.active || session.general || Object.keys(session.supplements).length || session.queue.length) {
         sessionStorage.setItem(sessionKey, JSON.stringify(session))
       } else {
         sessionStorage.removeItem(sessionKey)
@@ -182,30 +255,42 @@ function App() {
     localStorage.setItem('proficiencia:animacoes', nextPaused ? 'pausadas' : 'ativas')
   }
 
+  function toggleTheme() {
+    setDark(!dark)
+    localStorage.setItem('proficiencia:tema', dark ? 'claro' : 'escuro')
+  }
+
+  function navigate(hash: string, replace = false) {
+    if (replace) history.replaceState(history.state, '', hash ? '#' + hash : location.pathname + location.search)
+    else location.hash = hash
+    setRequestedRoute(location.hash)
+  }
+
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!name.trim()) return
-    setName(name.trim())
-    try { sessionStorage.setItem("proficiencia:rascunho-nome", name.trim()) } catch { /* Optional draft. */ }
-    setSession({ supplements: {}, queue: [] })
+    clearAssessmentDraft()
+    setSession({ active: { route: '#/questionario', name: name.trim() }, supplements: {}, queue: [] })
     setSelection([])
-    location.hash = '/questionario'
+    navigate('/questionario')
   }
 
   function completeGeneral(result: GeneralResult, choices: string[]) {
+    if (!generalDraft) return
     resultScroll.current = 0
     setRevealPhase("opening")
-    setSession((current) => ({ ...current, general: { name: name.trim(), result, choices } }))
-    location.hash = '/resultado'
+    setSession((current) => ({ ...current, active: undefined, general: { name: generalDraft.name, result, choices } }))
+    navigate('/resultado', true)
   }
 
   function completeSupplement(result: SupplementResult) {
     setSession((current) => ({
       ...current,
+      active: undefined,
       supplements: { ...current.supplements, [result.area]: result },
       queue: current.queue.filter((id) => id !== result.area),
     }))
-    location.hash = '/aprofundamento/' + result.area
+    navigate('/aprofundamento/' + result.area, true)
   }
 
   function toggleSelection(id: string, checked: boolean) {
@@ -216,29 +301,95 @@ function App() {
     if (!selection.length) return
     setSession((current) => ({ ...current, queue: selection }))
     setSelection([])
-    location.hash = '/aprofundar/' + selection[0]
+    navigate('/aprofundar/' + selection[0])
   }
 
   function forget() {
+    if (!window.confirm('Encerrar esta avaliação e apagar seus resultados e rascunhos desta aba?')) return
+    reset()
+  }
+
+  function restart() {
+    if (!window.confirm('Reiniciar a avaliação? Seus resultados e rascunhos desta aba serão apagados.')) return
+    reset()
+  }
+
+  function reset() {
     try {
-      for (const key of Object.keys(sessionStorage)) {
-        if (key.startsWith('proficiencia:rascunho')) sessionStorage.removeItem(key)
+      for (const storage of [sessionStorage, localStorage]) {
+        for (const key of Object.keys(storage)) {
+          if (key === sessionKey || key === journeyKey || key === favoritesKey || key.startsWith('proficiencia:rascunho')
+              || key.startsWith('proficiencia:pratica:')) storage.removeItem(key)
+        }
       }
     } catch { /* Optional draft. */ }
     setName('')
+    setQuery('')
     setSelection([])
+    setMetadata({})
+    setJourneyTheme(undefined)
+    setProgress(undefined)
+    setRevealPhase(undefined)
+    setFarewell(false)
+    resultScroll.current = 0
     setSession({ supplements: {}, queue: [] })
-    location.hash = ''
+    navigate('', true)
   }
 
-  return <div className="app-shell" data-animations-paused={paused} data-career-theme={pageTheme?.id ?? 'institutional'} style={themeStyle(pageTheme, dark)}>
-    <AnimatedBackground paused={paused} theme={pageTheme} dark={dark} richer={!!general}
-      dimmed={revealing && !simplified && revealPhase === "opening"} wave={!simplified && ((revealing && revealPhase === "wave") || !!resultDetail || !!trail || (showJourney && !!journeyTheme))} />
-    <Navbar active={section} hasResult={!!session.general} dark={dark} paused={paused}
-      route={route} onTheme={() => setDark(!dark)} onPause={toggleAnimations} />
+  function endJourney() {
+    if (!window.confirm('Encerrar a jornada e apagar os dados deste estudante neste navegador?')) return
+    if (!simplified) setEnding({ trail: farewellTrail, dark })
+    try {
+      localStorage.removeItem('proficiencia:tema')
+      localStorage.removeItem('proficiencia:animacoes')
+    } catch { /* Optional preferences. */ }
+    setDark(false)
+    setPaused(false)
+    reset()
+    if (simplified) requestAnimationFrame(() => document.getElementById('name')?.focus({ preventScroll: true }))
+  }
+
+  function saveSummary() {
+    if (!session.general) return
+    const goal = farewellJourney?.target?.trim()
+    const text = [
+      'Proficiência · Meu resumo', session.general.name, '',
+      ...session.general.result.recommendations.map(({ id, score }) => {
+        const name = trails.find((trail) => trail.id === id)?.name
+        return name ? name + ' · Índice de interesse ' + score.toLocaleString('pt-BR') + '/100' : ''
+      }),
+      !session.general.result.recommendations.length ? 'Nenhuma área atingiu o limite experimental de afinidade.' : '',
+      farewellJourney?.offer?.course || farewellJourney?.course, farewellJourney?.institution,
+      goal ? 'Meta pessoal: ' + goal + ' pontos' : '',
+      'Próximo passo: consulte a instituição e o edital vigente e explore as áreas que despertaram seu interesse.',
+    ].filter(Boolean).join('\n')
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'meu-resumo-proficiencia.txt'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  function abandon() {
+    if (!window.confirm('Abandonar esta avaliação? As respostas deste questionário serão apagadas.')) return
+    clearAssessmentDraft(supplementTrail?.id)
+    if (generalDraft) {
+      try { sessionStorage.removeItem('proficiencia:rascunho-nome') } catch { /* Legacy draft. */ }
+    }
+    setSession((current) => ({ ...current, active: undefined }))
+    navigate(supplementTrail ? '/trilhas/' + supplementTrail.id : '', true)
+  }
+
+  return <div className="app-shell" data-ending={ending ? '' : undefined} data-animations-paused={paused} data-career-theme={pageTheme?.id ?? 'institutional'} style={themeStyle(pageTheme, dark)}>
+    <AnimatedBackground paused={paused} theme={pageTheme} dark={dark} richer={!!general || showJourney}
+      dimmed={revealing && !simplified && revealPhase === "opening"} wave={!simplified && (!!ending || (revealing && revealPhase === "wave") || !!resultDetail || !!trail || (showJourney && !!journeyTheme))} />
+    <Navbar active={section} stage={revealing ? 'reveal' : showQuestions || supplementTrail ? 'assessment' : session.general ? 'result' : 'initial'}
+      progress={progress} dark={dark} paused={paused} style={themeStyle(islandTheme, dark)}
+      route={route} onTheme={toggleTheme} onPause={toggleAnimations} onAbandon={abandon} onFinish={() => setFarewell(true)} />
     <main className={'scene' + (showQuestions || supplementTrail ? ' scene-questionnaire' : '')}>
       <div className="container scene-content">
-        {showJourney ? <AcademicJourney vocational={session.general?.result} dark={dark} still={simplified} onTheme={setJourneyTheme} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
+        {showJourney ? <AcademicJourney key={journeyVersion} vocational={session.general?.result} dark={dark} still={simplified} onTheme={setJourneyTheme} onFinish={() => setFarewell(true)} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
           onWave={beginWave} onComplete={finishReveal} /> : trail ? <div className="career-page" key={trail.id}>
           <nav className="breadcrumbs" aria-label="Caminho da área profissional">
             <ol>
@@ -262,7 +413,8 @@ function App() {
           area={supplementTrail}
           mode={supplementTrail ? (session.general?.result.recommendations.some(({ id, band }) =>
             id === supplementTrail.id && band === 'muito-alta') ? 'foco' : 'breve') : undefined}
-          name={supplementTrail ? session.general?.name ?? '' : name}
+          name={generalDraft?.name ?? session.general?.name ?? ''}
+          onProgress={setProgress}
           onGeneral={completeGeneral}
           onSupplement={completeSupplement}
         /> : supplement && supplementResultTrail ? <>
@@ -287,7 +439,7 @@ function App() {
           still={simplified} supplement={!!session.supplements[resultDetail.id]} />
         : general ? <CareerHorizon result={general.result} items={recommendations} heading={heading}
           dark={dark} still={simplified} selection={selection} nextArea={nextArea}
-          onToggle={toggleSelection} onStart={startSelection} onForget={forget}
+          onToggle={toggleSelection} onStart={startSelection} onForget={forget} onRestart={restart}
           onOpen={() => { resultScroll.current = window.scrollY }} /> : showCatalog ? <>
           <section className="banner intro">
             <Compass className="hero-icon" aria-hidden="true" strokeWidth={0.65} />
@@ -324,13 +476,17 @@ function App() {
               <AnimatedButton className="primary" type="submit" disabled={!name.trim()}>Começar questionário</AnimatedButton>
             </form>
             <a href="#/trilhas">Explorar trilhas</a>
-            <p><a href="#/jornada">Minha Jornada</a></p>
             {!session.general && !!Object.keys(session.supplements).length &&
               <div className="result-actions"><AnimatedButton className="secondary" type="button" onClick={forget}>Apagar resultados desta aba</AnimatedButton></div>}
           </GlassCard>
         </section>}
       </div>
     </main>
+    {farewell && session.general && <JourneyFarewell name={session.general.name} affinity={affinity}
+      course={farewellJourney?.offer?.course || farewellJourney?.course || ''} trail={farewellTrail}
+      style={themeStyle(careerTheme(farewellTrail?.id), dark)} still={simplified} onSave={saveSummary}
+      onBack={() => { setFarewell(false); navigate('/resultado') }} onEnd={endJourney} />}
+    {ending && <EndingGlow trail={ending.trail} style={themeStyle(careerTheme(ending.trail?.id), ending.dark)} />}
   </div>
 }
 
