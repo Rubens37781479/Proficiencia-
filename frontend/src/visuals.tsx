@@ -1,27 +1,24 @@
 ﻿import { memo } from 'react'
 import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from 'react'
-import { useIsPresent } from 'motion/react'
+import { AnimatePresence, LazyMotion, domAnimation, useIsPresent, useReducedMotion } from 'motion/react'
 import * as m from 'motion/react-m'
 import { trails } from './trails'
+import { particle, useParticleCount } from './particles'
+import { careerTheme, themeStyle, type CareerThemeConfig } from './career-themes'
 
-const lanes = [4, 91, 19, 76, 9, 85, 24, 70, 1, 95, 31, 64, 13]
+const groups = trails.map((trail) => careerTheme(trail.id)?.icons ?? trail.icons)
+const institutionalIcons = Array.from({ length: Math.max(...groups.map((icons) => icons.length)) },
+  (_, round) => groups.map((icons) => icons[round % icons.length])).flat()
 
-export const FloatingCareerIcons = memo(function FloatingCareerIcons() {
+export const FloatingCareerIcons = memo(function FloatingCareerIcons({ icons = institutionalIcons }: {
+  icons?: CareerThemeConfig['icons']
+}) {
+  const count = useParticleCount()
   return <div className="floating-items" aria-hidden="true">
-    {trails.map(({ id, icons }, index) => {
-      const Icon = icons[index % icons.length]
-      const style = {
-        '--lane': lanes[index] + '%',
-        '--size': (32 + index * 17 % 47) + 'px',
-        '--speed': (22 + index * 7 % 21) + 's',
-        '--delay': -(2 + index * 13 % 32) + 's',
-        '--alpha': (19 + index * 7 % 20) / 100,
-        '--rotation': (index % 2 ? 22 : -24) + 'deg',
-        '--drift': (index % 2 ? -22 : 22) + 'px',
-      } as CSSProperties
-
-      return <span className="floating-item" key={id} style={style}>
-        <Icon strokeWidth={1.15} />
+    {Array.from({ length: count }, (_, index) => {
+      const Icon = icons[(index + (icons === institutionalIcons ? 0 : Math.floor(index / icons.length))) % icons.length]
+      return <span className="floating-item" key={index} style={particle(index, count) as CSSProperties}>
+        <Icon strokeWidth={1.2} />
       </span>
     })}
   </div>
@@ -35,12 +32,33 @@ export function AuroraBackground() {
   </div>
 }
 
-export function AnimatedBackground({ paused }: { paused: boolean }) {
-  return <div className="scene-backdrop" data-paused={paused} aria-hidden="true">
+export function AnimatedBackground({ paused, theme, dark, dimmed, wave }: {
+  paused: boolean; theme?: CareerThemeConfig; dark: boolean; dimmed?: boolean; wave?: boolean
+}) {
+  const reduced = useReducedMotion()
+  return <div className="scene-backdrop" data-paused={paused} data-dimmed={dimmed} aria-hidden="true">
     <div className="scene-viewport">
-      <AuroraBackground />
-      <div className="scene-texture" />
-      <FloatingCareerIcons />
+      <LazyMotion features={domAnimation} strict>
+        <AnimatePresence initial={false} custom={wave}>
+          <m.div className="scene-layer" key={(theme?.id ?? 'institutional') + dark}
+            style={themeStyle(theme, dark)} data-theme-layer={theme?.id ?? 'institutional'} data-color-mode={dark ? 'dark' : 'light'}
+            initial={wave ? { clipPath: 'inset(100% 0 0 0)' } : { opacity: 0 }}
+            animate={{ opacity: 1, clipPath: 'inset(0% 0 0 0)' }}
+            variants={{ leave: (sweeping: boolean) => ({ opacity: 0, transition: { duration: reduced ? 0 : .36, delay: sweeping ? .9 : 0 } }) }}
+            exit="leave" transition={{ duration: reduced ? 0 : wave ? .9 : .36, ease: 'easeInOut' }}>
+            <AuroraBackground />
+            <div className="scene-texture" />
+
+          </m.div>
+        </AnimatePresence>
+        <AnimatePresence initial={false}>
+          <m.div className="scene-icons" key={theme?.id ?? 'institutional'}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0 : .3 }}>
+            <FloatingCareerIcons icons={theme?.icons} />
+          </m.div>
+        </AnimatePresence>
+      </LazyMotion>
     </div>
   </div>
 }
@@ -86,5 +104,3 @@ export function PageTransition({ children, reducedMotion, direction = 1 }: {
     transition={{ duration: reducedMotion ? 0 : .18, ease: 'easeOut' }}
   >{children}</m.div>
 }
-
-

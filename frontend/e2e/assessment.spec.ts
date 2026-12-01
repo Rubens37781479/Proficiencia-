@@ -136,7 +136,7 @@ test('recupera falha inicial e permite escolher áreas do catálogo sem avaliaç
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByText('Pergunta 1 de 10')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Trilhas', exact: true }).click()
+  await page.getByRole('link', { name: 'Trilhas profissionais', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Ciências exatas', exact: true }).check()
   await page.getByRole('checkbox', { name: 'Direito', exact: true }).check()
   await page.getByRole('button', { name: 'Começar aprofundamento (2)' }).click()
@@ -147,4 +147,162 @@ test('recupera falha inicial e permite escolher áreas do catálogo sem avaliaç
   await newPage.goto('/#/aprofundamento/exatas')
   await expect(newPage.getByText(/Nenhum resultado disponível nesta aba/)).toBeVisible()
   await newPage.close()
+})
+
+
+test('temas das 13 trilhas, navegação do navegador e retorno ao institucional', async ({ page }) => {
+  await page.goto('/#/trilhas')
+  const root = page.locator('.app-shell')
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await expect(root).toHaveAttribute('data-career-theme', 'institutional')
+  await expect(nav.getByRole('link', { name: 'Trilhas profissionais' })).toHaveAttribute('aria-current', 'page')
+  const routes = await page.locator('a.card').evaluateAll((cards) => cards.map((card) => card.getAttribute('href')!))
+  expect(routes).toHaveLength(13)
+  for (const route of routes) {
+    const id = route.split('/').at(-1)!
+    await page.locator('a.card[href="' + route + '"]').click()
+    await expect(root).toHaveAttribute('data-career-theme', id)
+    await expect(page.getByRole('navigation', { name: 'Caminho da área profissional' })).toBeVisible()
+    await expect(root).toHaveCSS('--trail', /#[a-f0-9]{6}/)
+    await page.getByRole('link', { name: 'Explorar outras áreas', exact: true }).click()
+    await expect(root).toHaveAttribute('data-career-theme', 'institutional')
+  }
+
+  await page.evaluate(() => history.back())
+  await expect(root).toHaveAttribute('data-career-theme', 'agrarias')
+  await page.getByRole('button', { name: 'Ativar modo escuro' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(root).toHaveAttribute('data-career-theme', 'agrarias')
+  await page.evaluate(() => history.forward())
+  await expect(root).toHaveAttribute('data-career-theme', 'institutional')
+
+  await page.goto('/#/aprofundar/direito')
+  await expect(root).toHaveAttribute('data-career-theme', 'direito')
+  await page.goto('/#/trilhas/desconhecida')
+  await expect(root).toHaveAttribute('data-career-theme', 'institutional')
+})
+
+test('menu móvel abre, navega e devolve o foco ao fechar com Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  const menu = page.getByRole('button', { name: 'Abrir menu' })
+  await expect(nav).toBeHidden()
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  await expect(nav).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await menu.click()
+  await nav.getByRole('link', { name: 'Trilhas profissionais' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Explore caminhos profissionais')
+  await expect(nav).toBeHidden()
+  expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
+test('ilha flutuante e fundo em toda a viewport com densidade adaptativa', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 }))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto('/#/trilhas')
+  const backdrop = page.locator('.scene-backdrop')
+  const island = page.locator('.top')
+  await expect(page.locator('.floating-item')).toHaveCount(108)
+  await expect(backdrop).toHaveCSS('pointer-events', 'none')
+  const full = await backdrop.boundingBox()
+  expect(full).toEqual({ x: 0, y: 0, width: 1920, height: 1080 })
+  const bounds = (await island.boundingBox())!
+  expect(bounds.width).toBeLessThan(1000)
+  expect(Math.abs(bounds.x + bounds.width / 2 - 960)).toBeLessThan(2)
+  expect(bounds.y).toBe(20)
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await expect.poll(async () => (await island.boundingBox())?.y).toBe(20)
+
+  for (const [width, count] of [[2560, 144], [1280, 78], [820, 48], [360, 32]]) {
+    await page.setViewportSize({ width, height: 780 })
+    await expect(page.locator('.floating-item')).toHaveCount(count)
+    expect(await page.locator('body').evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})
+
+async function finishGeneral(page: Page) {
+  for (let step = 0; step < 10; step++) await answer(page, 4, step === 9)
+}
+
+async function realMaximum(request: import('@playwright/test').APIRequestContext) {
+  const survey = await (await request.get('/api/questionnaire')).json()
+  const response = await request.post('/api/evaluations', { data: {
+    version: survey.version,
+    answers: survey.questions.map(({ id }: { id: string }) => ({ id, value: 4 })),
+  } })
+  expect(response.ok()).toBeTruthy()
+  return await response.json() as import('../src/assessment-api').GeneralResult
+}
+
+test('as 13 áreas aparecem na revelação simplificada e aplicam seu tema ao pular', async ({ page, request }) => {
+  const result = await realMaximum(request)
+  expect(result.recommendations).toHaveLength(13)
+  let candidate = result.recommendations[0]
+  await page.route('**/api/evaluations', (route) => route.fulfill({ json: { ...result, recommendations: [candidate] } }))
+  for (const recommendation of result.recommendations) {
+    candidate = recommendation
+    await start(page)
+    await finishGeneral(page)
+    const reveal = page.getByRole('region', { name: 'Revelação vocacional' })
+    await expect(reveal.getByRole('heading')).toHaveText('Sua maior afinidade profissional')
+    await expect(reveal.getByRole('listitem')).toHaveCount(1)
+    await expect(reveal.locator('canvas')).toHaveCount(0)
+    await reveal.getByRole('button', { name: 'Pular animação' }).click()
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', recommendation.id)
+  }
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Revelação vocacional' })).toHaveCount(0)
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', candidate.id)
+})
+
+test('a revelação completa usa órbita, Canvas e onda antes do resultado', async ({ page, request }) => {
+  const result = await realMaximum(request)
+  const candidate = result.recommendations.find(({ id }) => id === 'saude')!
+  await page.route('**/api/evaluations', (route) => route.fulfill({ json: { ...result, recommendations: [candidate] } }))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await start(page)
+  await page.getByRole('button', { name: 'Ativar modo escuro' }).click()
+  await finishGeneral(page)
+  await expect(page.locator('[data-orbit-icon]')).toHaveCount(13)
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'institutional')
+  await expect(page.locator('canvas.career-burst')).toBeAttached()
+  await expect(page.getByRole('heading', { name: 'Sua maior afinidade profissional' })).toBeVisible()
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'saude')
+  await expect(page.locator('.scene-layer[data-theme-layer="saude"]')).toBeAttached()
+  await expect(page.getByRole('heading', { name: 'Áreas recomendadas para você' })).toBeVisible()
+  await expect(page.locator('canvas.career-burst')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('pausa global, empate, saída durante a revelação e evidência insuficiente', async ({ page, request }) => {
+  const result = await realMaximum(request)
+  let payload = { ...result, recommendations: result.recommendations.slice(0, 2) }
+  await page.route('**/api/evaluations', (route) => route.fulfill({ json: payload }))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await start(page)
+  await page.getByRole('button', { name: 'Pausar animações de fundo' }).click()
+  await finishGeneral(page)
+  const reveal = page.getByRole('region', { name: 'Revelação vocacional' })
+  await expect(reveal.getByRole('heading')).toHaveText('Suas maiores afinidades profissionais')
+  await expect(reveal.getByRole('listitem')).toHaveCount(2)
+  await expect(reveal.locator('[data-orbit-icon]')).toHaveCount(0)
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await nav.getByRole('link', { name: 'Trilhas profissionais' }).click()
+  await nav.getByRole('link', { name: 'Meu resultado' }).click()
+  await expect(reveal).toHaveCount(0)
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'institutional')
+
+  payload = { ...result, recommendations: [], insufficient: ['exatas'] }
+  await start(page)
+  await finishGeneral(page)
+  await expect(reveal.getByRole('heading')).toHaveText('Há muitos caminhos para explorar')
+  await reveal.getByRole('button', { name: 'Pular animação' }).click()
+  await expect(page.getByText('Áreas com evidências insuficientes: Ciências exatas.')).toBeVisible()
 })
