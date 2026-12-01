@@ -42,3 +42,13 @@ test('erros HTTP e formatos incompatíveis geram erros tratáveis', async () => 
   await assert.rejects(incompatible.questionnaire(undefined, signal), /dados incompatíveis/)
   await assert.rejects(incompatible.supplement('design', survey, {}, signal), /dados incompatíveis/)
 })
+
+test('envia o código do formulário e valida as escolhas específicas de cada pergunta', () => {
+  const integrated = { ...survey, version: 'geral-5', form: '30-5-5-0000000000000000',
+    questions: [{ id: 'a', prompt: 'Exemplo', choices: ['A', 'B', 'Não sei'] }] }
+  assert.equal(assessmentProgress(integrated, { a: 2 }), 1)
+  assert.equal(assessmentProgress(integrated, { a: 3 }), 0)
+  assert.deepEqual(createSubmission(integrated, { a: 2 }), {
+    version: 'geral-5', form: integrated.form, answers: [{ id: 'a', value: 2 }],
+  })
+})

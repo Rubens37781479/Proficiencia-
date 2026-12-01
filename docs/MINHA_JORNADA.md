@@ -4,6 +4,8 @@ A Jornada permite escolher uma das 13 áreas, selecionar uma graduação e encon
 
 ## Preparação para o ENEM
 
+A avaliação integrada já devolve o IPU e os conteúdos prioritários. A Jornada usa esses resultados assim que é aberta. Uma consulta à preparação ocorre quando uma oferta selecionada pode ter critérios oficiais no servidor. Resultados anteriores à versão integrada ainda podem usar as notas opcionais. [Metodologia da avaliação integrada](AVALIACAO_INTEGRADA_TCC.md)
+
 `POST /api/academic/preparation` calcula a média após receber notas válidas para as cinco áreas. A média simples é usada quando não existe um conjunto íntegro de pesos oficiais para a referência selecionada. O velocímetro mostra a proporção da meta de nota, com um estado informativo enquanto faltarem notas ou meta. Notas declaradas e notas de simulado ficam identificadas no painel. Respostas vocacionais e acertos do diagnóstico acadêmico não entram no cálculo.
 
 As prioridades consideram mínimos do edital quando disponíveis, distância até a meta e o efeito de uma melhora de até 50 pontos em cada área, com as demais notas mantidas. Os conteúdos dos cards são sugestões gerais de estudo. Os endpoints anteriores de diagnóstico seguem disponíveis no servidor.

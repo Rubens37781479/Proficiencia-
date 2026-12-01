@@ -98,8 +98,7 @@ export function Navbar({ active, stage, progress, dark, paused, route, style, on
             <span>Descobrindo seu futuro</span>
             {progress && <div className="island-progress">
               <div className="island-track" role="progressbar" aria-label="Progresso da avaliação no cabeçalho"
-                aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.answered}
-                aria-valuetext={progress.answered + ' de ' + progress.total + ' respostas'}>
+                aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
                 <m.span initial={false} animate={{ scaleX: progress.answered / progress.total }}
                   transition={still ? { duration: 0 } : undefined} />
               </div>

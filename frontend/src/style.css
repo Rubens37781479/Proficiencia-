@@ -355,8 +355,6 @@ html { scroll-padding-top: calc(var(--header-height) + 1.3rem); }
   .reveal-result .courses:nth-child(n+3) { animation-delay: .34s; }
 }
 
-.review-list { display: grid; gap: .45rem; padding-inline-start: 1.4rem; }
-.review-list button { text-align: left; width: 100%; }
 .interest-radar { width: min(100%, 290px); display: block; margin: 0 auto 1rem; color: var(--accent-text); }
 .radar-grid { stroke: var(--border); fill: none; }
 .radar-score { fill: currentColor; fill-opacity: .16; stroke: currentColor; stroke-width: 2; }
@@ -393,3 +391,55 @@ html { scroll-padding-top: calc(var(--header-height) + 1.3rem); }
 @media (max-width: 375px) {
   .top[data-stage="result"] .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+.scene-questionnaire .scene-content { align-items: start; }
+.flow-assessment { min-width: 0; }
+.flow-question-heading { min-block-size: clamp(6.3rem, 15vw, 9rem); padding-block-start: .8rem; }
+.flow-assessment h1 {
+  font-size: clamp(1.3rem, 2.8vw, 2.12rem); line-height: 1.22;
+  letter-spacing: -.028em; margin-block: .5rem .55rem; text-wrap: pretty;
+}
+.flow-assessment .answer { touch-action: manipulation; }
+.flow-assessment .answer[data-confirmed="true"] {
+  border-color: var(--accent-text); background: var(--selected);
+  box-shadow: inset 3px 0 var(--focus), 0 0 14px color-mix(in srgb, var(--focus) 26%, transparent);
+}
+.flow-tip { font-size: .83rem; color: var(--muted); margin-block: .65rem .4rem; }
+.flow-assessment[data-still="false"] .answer {
+  animation: answer-arrive .18s ease both;
+  transition: background-color .18s, border-color .18s, box-shadow .18s, transform .18s;
+}
+.flow-assessment[data-still="false"] .answer:nth-child(2n) { animation-delay: .025s; }
+.flow-assessment[data-still="false"] .answer:nth-child(3n) { animation-delay: .05s; }
+.flow-assessment[data-still="false"] .answer[data-confirmed="true"] { animation: answer-confirm .15s ease both; }
+.flow-assessment[data-still="true"] :is(.answer, .progress-fill, .animated-button) { animation: none; transition: none; }
+@media (hover: hover) {
+  .flow-assessment[data-still="false"] .answer:not(:has(:disabled)):hover { transform: translateY(-1px); }
+}
+@keyframes answer-arrive { from { opacity: .4; translate: 0 4px; } }
+@keyframes answer-confirm { 55% { scale: 1.018; } }
+
+.assessment-exit {
+  width: min(calc(100% - 2rem), 495px); max-height: calc(100dvh - 2rem); margin: auto;
+  padding: clamp(1.25rem, 5vw, 2.4rem); text-align: center; color: inherit;
+  background: var(--glass); border: 1px solid var(--edge); border-radius: 28px;
+  box-shadow: var(--shadow); backdrop-filter: blur(18px); overscroll-behavior: contain;
+}
+.assessment-exit::backdrop { background: #0a102759; backdrop-filter: blur(6px); }
+.assessment-exit-content { display: grid; gap: .8rem; }
+.assessment-exit h2 { font-size: clamp(1.6rem, 5vw, 2.3rem); letter-spacing: -.045em; }
+.assessment-exit p { color: var(--muted); line-height: 1.55; }
+.assessment-exit .assessment-exit-caption { color: var(--accent-text); font-weight: 650; }
+.assessment-exit-icon {
+  display: grid; place-items: center; justify-self: center; width: 58px; aspect-ratio: 1;
+  border-radius: 19px; border: 1px solid var(--edge); background: var(--selected); color: var(--accent-text);
+}
+.assessment-exit-actions { display: flex; gap: .65rem; justify-content: center; flex-wrap: wrap; margin-top: .3rem; }
+.assessment-exit[data-still="false"]::backdrop { animation: assessment-shade .22s ease both; }
+.assessment-exit[data-still="false"][data-closing="true"]::backdrop { animation: assessment-shade-out .22s ease both; }
+.assessment-exit[data-still="false"] .assessment-exit-content > * { animation: answer-arrive .24s ease both; }
+.assessment-exit[data-still="false"] .assessment-exit-content > :nth-child(n+3) { animation-delay: .055s; }
+.assessment-exit[data-still="false"] .assessment-exit-icon svg { animation: assessment-exit-icon .4s ease-out; }
+@keyframes assessment-shade { from { opacity: 0; } }
+@keyframes assessment-shade-out { to { opacity: 0; } }
+@keyframes assessment-exit-icon { from { transform: translateX(-5px) rotate(-10deg); opacity: .45; } }

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from .institutions import snapshot
 from .selection_catalog import Area as EnemArea, Score, admissions_for
+from .integrated import priority_rows
 
 VERSION = "diagnostico-1"
 EXTENDED = "diagnostico-2"
@@ -127,6 +128,7 @@ class Preparation(BaseModel):
     target: Annotated[float, Field(gt=0, le=1000, allow_inf_nan=False)] | None = None
     offer_id: Annotated[str, Field(max_length=250)] | None = None
     reference: Annotated[int, Field(ge=0, le=1000)] | None = None
+    observed: dict[EnemArea, Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] | None] | None = None
 
 
 @router.post("/preparation")
@@ -152,6 +154,10 @@ def preparation(body: Preparation, response: Response):
                 and all(isfinite(weight) and weight >= 0 for weight in declared.values())
                 and any(declared.values()))
     weights = declared if weighted else dict.fromkeys(AREAS, 1)
+    if body.observed is not None:
+        return {"study_areas": priority_rows(body.observed, weights if weighted else None),
+                "method": "weighted" if weighted else "simple", "references": references,
+                "reference": selected if reference else None}
     target = body.target if body.target is not None else reference.cutoff if reference else None
     complete = set(body.scores) == set(AREAS)
     total = sum(weights.values())

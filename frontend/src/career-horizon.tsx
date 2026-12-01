@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { ArrowUpRight, Compass } from 'lucide-react'
 import * as m from 'motion/react-m'
 import { revealSymbolLayout } from './career-impact-timing'
@@ -62,9 +62,10 @@ const dimensions: Record<string, string> = {
   C: 'Organizar informações, seguir processos e acompanhar detalhes.',
 }
 
-export function CareerHorizon({ result, items, heading, dark, still, selection, nextArea, onToggle, onStart, onForget, onRestart, onOpen }: {
+export function CareerHorizon({ result, items, heading, dark, still, selection, nextArea, academicSummary, onToggle, onStart, onForget, onRestart, onOpen }: {
   result: GeneralResult; items: RankedTrail[]; heading: RefObject<HTMLHeadingElement | null>
   dark: boolean; still: boolean; selection: string[]; nextArea?: Trail
+  academicSummary?: ReactNode
   onToggle: (id: string, checked: boolean) => void; onStart: () => void
   onForget: () => void; onRestart: () => void; onOpen: () => void
 }) {
@@ -120,6 +121,7 @@ export function CareerHorizon({ result, items, heading, dark, still, selection, 
       {!!result.insufficient.length && <p className="horizon-note">Áreas com evidências insuficientes: {trails.filter(({ id }) =>
         result.insufficient.includes(id)).map(({ name }) => name).join(', ')}.</p>}
     </section>
+    {academicSummary}
     <details className="horizon-profile glass-card horizon-entry">
       <summary>Meu perfil de interesses RIASEC</summary>
       <div className="horizon-profile-content">

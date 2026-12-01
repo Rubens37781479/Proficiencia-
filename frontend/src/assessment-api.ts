@@ -2,10 +2,12 @@
   id: string
   prompt: string
   category?: string | null
+  choices?: string[] | null
 }
 
 export interface Questionnaire {
   version: string
+  form?: string | null
   choices: string[]
   questions: Question[]
 }
@@ -40,6 +42,20 @@ export interface GeneralResult {
   dimensions: Dimension[]
   recommendations: Recommendation[]
   insufficient: string[]
+  academic?: AcademicReport | null
+}
+
+export type StudyArea = {
+  id: string; label: string; priority: number | null; relative_weight: number | null; classification: string
+}
+export type AcademicArea = StudyArea & {
+  answered: number; correct: number; total: number; score: number | null; strengths: string[]; topics: string[]
+}
+export type AcademicReport = {
+  version: string; ipu: number | null; answered: number; total: number; status: 'complete' | 'partial' | 'insufficient'
+  areas: AcademicArea[]; declared: string | null; habits: string[]
+  feedback: { id: string; area: string; topic: string; skill: string; difficulty: string; source: string
+    prompt: string; expected: string; explanation: string; correct: boolean; answered: boolean }[]
 }
 
 export interface SupplementResult {
@@ -66,6 +82,7 @@ function isTextList(value: unknown): value is string[] {
 
 function isQuestion(value: unknown): value is Question {
   return isRecord(value) && typeof value.id === 'string' && typeof value.prompt === 'string'
+    && (value.choices == null || (isTextList(value.choices) && value.choices.length >= 2 && value.choices.length <= 6))
 }
 
 function isScore(value: unknown): value is number {
@@ -82,13 +99,34 @@ function validAnswer(value: unknown, choices = 5): value is number {
 
 function isQuestionnaire(value: unknown): value is Questionnaire {
   return isRecord(value) && typeof value.version === 'string' && isTextList(value.choices)
+    && (value.form == null || typeof value.form === 'string')
+    && (value.version !== 'geral-5' || typeof value.form === 'string')
     && (value.choices.length === 5 || value.choices.length === 6) && Array.isArray(value.questions) && value.questions.every(isQuestion)
+}
+
+export function isStudyArea(value: unknown): value is StudyArea {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.label === 'string'
+    && typeof value.classification === 'string' && (value.priority === null || isScore(value.priority))
+    && (value.relative_weight === null || (isScore(value.relative_weight) && value.relative_weight <= 1))
+}
+
+function isAcademicReport(value: unknown): value is AcademicReport {
+  return isRecord(value) && typeof value.version === 'string' && (value.ipu === null || isScore(value.ipu))
+    && isCount(value.answered) && isCount(value.total) && ['complete', 'partial', 'insufficient'].includes(String(value.status))
+    && (value.declared === null || typeof value.declared === 'string') && isTextList(value.habits)
+    && Array.isArray(value.areas) && value.areas.length === 5 && value.areas.every((area: unknown) =>
+      isRecord(area) && isCount(area.answered) && isCount(area.total) && isCount(area.correct)
+      && (area.score === null || isScore(area.score)) && isTextList(area.strengths) && isTextList(area.topics) && isStudyArea(area))
+    && Array.isArray(value.feedback) && value.feedback.every((item: unknown) =>
+      isRecord(item) && ['id', 'area', 'topic', 'skill', 'difficulty', 'source', 'prompt', 'expected', 'explanation']
+        .every((key) => typeof item[key] === 'string') && typeof item.correct === 'boolean' && typeof item.answered === 'boolean')
 }
 
 export function isGeneralResult(value: unknown): value is GeneralResult {
   return isRecord(value) && typeof value.version === 'string' && typeof value.scoring_version === 'string'
     && isScore(value.threshold) && isCount(value.answered) && isCount(value.total) && value.answered <= value.total
     && isTextList(value.insufficient)
+    && (value.academic == null ? value.version !== 'geral-5' : isAcademicReport(value.academic))
     && (value.unknown === undefined || isCount(value.unknown))
     && (value.exploration === undefined || (Array.isArray(value.exploration) && value.exploration.every((area: unknown) =>
       isRecord(area) && typeof area.id === 'string' && typeof area.band === 'string' && isScore(area.score))))
@@ -114,16 +152,17 @@ function isAreaCatalog(value: unknown): value is Record<string, AreaMetadata> {
 }
 
 export function assessmentProgress(survey: Questionnaire, answers: Answers): number {
-  return survey.questions.filter(({ id }) => validAnswer(answers[id], survey.choices.length)).length
+  return survey.questions.filter(({ id, choices }) => validAnswer(answers[id], (choices ?? survey.choices).length)).length
 }
 
 export function createSubmission(survey: Questionnaire, answers: Answers) {
   return {
     version: survey.version,
-    answers: survey.questions.flatMap(({ id }) => {
+    ...(survey.form ? { form: survey.form } : {}),
+    answers: survey.questions.flatMap(({ id, choices }) => {
       const value = answers[id]
       if (value === undefined) return []
-      if (!validAnswer(value, survey.choices.length)) throw new Error('A avaliação contém uma resposta inválida.')
+      if (!validAnswer(value, (choices ?? survey.choices).length)) throw new Error('A avaliação contém uma resposta inválida.')
       return [{ id, value }]
     }),
   }
@@ -162,9 +201,10 @@ export function assessmentApi(fetcher: typeof fetch) {
   }
 
   return {
-    questionnaire: (area: string | undefined, signal: AbortSignal, mode?: "breve" | "foco") => (
-      request((area ? areaPath(area) : '') + '/questionnaire' + (area && mode ? '?mode=' + mode : ''), fetcher, isQuestionnaire, { signal })
-    ),
+    questionnaire: (area: string | undefined, signal: AbortSignal, mode?: "breve" | "foco", draft?: { version: string; form?: string }) => {
+      const query = area ? (mode ? '?mode=' + mode : '') : '?' + new URLSearchParams(draft ?? { version: 'geral-5' })
+      return request((area ? areaPath(area) : '') + '/questionnaire' + query, fetcher, isQuestionnaire, { signal })
+    },
     general: (survey: Questionnaire, answers: Answers, signal: AbortSignal) => (
       submit('/evaluations', survey, answers, signal, (body): body is GeneralResult =>
         isGeneralResult(body) && body.version === survey.version && body.total === survey.questions.length)

@@ -1,6 +1,6 @@
 ﻿# Proficiência
 
-Apoio experimental à orientação vocacional para estudantes do Ensino Médio. A versão atual oferece uma avaliação geral de 60 perguntas, recomendações calculadas pela API e aprofundamentos nas 13 trilhas profissionais.
+Apoio experimental à orientação vocacional para estudantes do Ensino Médio. A versão atual oferece uma avaliação integrada de 60 perguntas (30 de interesses, 25 acadêmicas e 5 de hábitos), recomendações calculadas pela API e aprofundamentos nas 13 trilhas profissionais.
 
 ## Executar no Windows
 
@@ -27,6 +27,10 @@ npm.cmd --prefix frontend run dev
 ```
 
 Abra o endereço informado pelo Vite. A documentação interativa da API está em `http://127.0.0.1:8000/docs`. A avaliação local funciona sem Docker ou banco de dados. Em produção, publique o frontend e encaminhe `/api` ao FastAPI na mesma origem.
+
+Se já houver um backend antigo na porta 8000, pare-o no terminal em que foi iniciado e execute novamente o comando acima. Confirme que `http://127.0.0.1:8000/docs` exibe a API 4.0.0. Para manter outra instância, inicie o backend atualizado em uma porta livre e configure `PROFICIENCIA_API_ORIGIN` ao iniciar o Vite.
+
+A [documentação da avaliação integrada](docs/AVALIACAO_INTEGRADA_TCC.md) explica a distribuição das perguntas, os resultados acadêmicos e as fórmulas utilizadas.
 
 ## Verificar
 

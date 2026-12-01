@@ -2,7 +2,8 @@
 import { ArrowUpRight, BookOpen, Calculator, Compass, FlaskConical, GraduationCap, Landmark, LogOut, PenLine, Target } from 'lucide-react'
 import { useInView } from 'motion/react'
 import * as m from 'motion/react-m'
-import type { GeneralResult } from './assessment-api'
+import type { GeneralResult, StudyArea } from './assessment-api'
+import { IntegratedPreparation } from './integrated-preparation'
 import { careerContext } from './career-context'
 import { CareerOrbit, formatIndex, InterestCounter } from './career-horizon'
 import { InstitutionSearch, type Institution } from './institution-search'
@@ -26,6 +27,7 @@ export type Preparation = {
   priorities: AreaId[]; areas: { id: AreaId; score: number | null; weight: number | null; minimum: number | null;
     below_minimum: boolean; possible_gain: number | null }[]
   references: Selection[]; reference: number | null
+  study_areas?: StudyArea[]
 }
 
 function Gauge({ preparation, still }: { preparation?: Preparation; still: boolean }) {
@@ -81,15 +83,16 @@ function ScoreForm({ record, onRecord }: { record?: AcademicRecord; onRecord: (r
   </details>
 }
 
-export function JourneyOverview({ vocational, area, course, target, institution, offer, record, preparation, failed, still,
+export function JourneyOverview({ vocational, name, area, course, target, institution, offer, record, preparation, failure, still,
   onArea, onCourse, onSelect, onTarget, onRecord, onReference, onRetry, onFinish }: {
-  vocational?: GeneralResult; area?: Trail; course: string; target: string; institution?: string; offer?: Institution
-  record?: AcademicRecord; preparation?: Preparation; failed: boolean; still: boolean
+  vocational?: GeneralResult; name?: string; area?: Trail; course: string; target: string; institution?: string; offer?: Institution
+  record?: AcademicRecord; preparation?: Preparation; failure?: string; still: boolean
   onArea: (id: string) => void; onCourse: (course: string) => void; onSelect: (institution: Institution) => void
   onTarget: (target: string) => void; onRecord: (record?: AcademicRecord) => void; onReference: (reference?: number) => void
   onRetry: () => void; onFinish?: () => void
 }) {
   const recommended = vocational?.recommendations ?? []
+  const report = vocational?.academic
   const recommendation = recommended.find(({ id }) => id === area?.id)
   const chosenCourse = offer?.course || course
   const reference = preparation?.references[preparation.reference ?? -1]
@@ -102,8 +105,8 @@ export function JourneyOverview({ vocational, area, course, target, institution,
   return <>
     <header className="journey-intro prep-intro">
       <p className="horizon-kicker">SEU PRÓXIMO CAPÍTULO</p>
-      <h1>Vamos construir seu futuro.</h1>
-      <p>Um caminho personalizado até a universidade.</p>
+      <h1>{report ? 'Seu futuro começa agora.' : 'Vamos construir seu futuro.'}</h1>
+      <p>{name ? name + ', este é seu caminho até a universidade.' : 'Um caminho personalizado até a universidade.'}</p>
     </header>
     <section className="horizon-hero journey-hero prep-hero">
       <div className="horizon-hero-copy">
@@ -114,6 +117,7 @@ export function JourneyOverview({ vocational, area, course, target, institution,
         {chosenCourse && area && <p>{careerContext[area.id].study}</p>}
         {recommendation && <div className="prep-affinity"><strong><InterestCounter score={recommendation.score} still={still} /> / 100</strong>
           <span>Índice de interesse na área</span></div>}
+        {report && recommendation && area && <p>Graduações para explorar: {area.courses.join(', ')}.</p>}
         {vocational && !recommended.length && <p>Nenhuma área atingiu o limite experimental de afinidade. Você pode explorar todas as trilhas.</p>}
         <div className="journey-pickers">
           <label>Área profissional <select value={area?.id ?? ''} onChange={(event) => onArea(event.target.value)}>
@@ -142,10 +146,27 @@ export function JourneyOverview({ vocational, area, course, target, institution,
       {area ? <CareerOrbit key={area.id} trail={area} /> : <Compass className="journey-hero-symbol" size={92} aria-hidden="true" />}
     </section>
 
+    {failure && <div className="journey-notice" role="alert">{failure}
+      {' '}<button type="button" className="secondary" onClick={onRetry}>Tentar novamente</button></div>}
+    {report ? <>
+      <IntegratedPreparation report={report} still={still} course={chosenCourse} affinity={recommendation ? area?.name : undefined}
+        adjusted={preparation?.study_areas} weighted={preparation?.method === 'weighted'} />
+      {institution && <GlassCard className="journey-card prep-section" id="meta">
+        <h2>Referência de ingresso</h2>
+        <p>{institution} · {chosenCourse}{offer?.campus && ' · ' + offer.campus}</p>
+        {(preparation?.references.length ?? 0) > 1 && <label>Selecione o processo seletivo<select
+          value={preparation?.reference ?? ''} onChange={(event) => onReference(event.target.value === '' ? undefined : Number(event.target.value))}>
+          <option value="">Escolha uma referência</option>{preparation?.references.map((item, index) =>
+            <option key={index} value={index}>{item.process} · {item.edition} · {item.competition_category}{item.shift && ' · ' + item.shift}</option>)}
+        </select></label>}
+        {reference ? <p>{reference.process} · {reference.edition} · {reference.competition_category}
+          {reference.shift && ' · ' + reference.shift}{reference.cutoff != null && ' · Nota de corte histórica: ' + formatIndex(reference.cutoff)}
+          {' · '}<a href={reference.source} target="_blank" rel="noreferrer">Fonte oficial</a></p>
+          : <p className="journey-muted">Referência oficial de ingresso indisponível ou ainda sem seleção.</p>}
+      </GlassCard>}
+    </> : <>
     <section className="prep-section" aria-labelledby="prep-title">
       <h2 id="prep-title">Seu caminho até a universidade</h2>
-      {failed && <div className="journey-notice" role="alert">Não foi possível calcular a preparação. Suas informações foram mantidas.
-        {' '}<button type="button" className="secondary" onClick={onRetry}>Tentar novamente</button></div>}
       <div className="prep-grid">
         <GlassCard className="journey-card prep-goal" id="meta">
           <h3><Target size={19} aria-hidden="true" /> Meta universitária</h3>
@@ -231,6 +252,7 @@ export function JourneyOverview({ vocational, area, course, target, institution,
         {area && <p>{careerContext[area.id].study}</p>}
       </div>
     </GlassCard>
+    </>}
 
     <InstitutionSearch key={area?.id} course={course} selected={offer?.id} onSelect={onSelect} still={still} />
     {onFinish && <footer className="prep-footer"><AnimatedButton type="button" className="secondary" onClick={onFinish}>

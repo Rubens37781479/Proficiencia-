@@ -265,3 +265,23 @@
 }
 @keyframes university-enter { from { opacity: 0; transform: translateY(12px) scale(.985); } }
 @keyframes university-confirm { 45% { transform: scale(1.045); } }
+
+.integrated-prep { margin-block: 1.25rem; }
+.ipu-summary { display: grid; grid-template-columns: minmax(135px, .35fr) 1fr; align-items: center; gap: 1rem; }
+.ipu-summary p { margin-block: .35rem; }
+.ipu-summary .action-link { margin-top: .4rem; }
+.ipu-gauge { position: relative; display: grid; place-items: center; text-align: center; width: min(100%, 150px); justify-self: center; }
+.ipu-gauge svg { width: 100%; }
+.ipu-gauge > div { position: absolute; inset: 0; display: grid; align-content: center; justify-content: center; pointer-events: none; }
+.ipu-gauge strong { font-size: clamp(1.35rem, 3vw, 2.05rem); color: var(--accent-text); }
+.ipu-gauge > div > span { font-size: .78rem; font-weight: 700; }
+.ipu-weight-note { margin-bottom: .8rem; }
+.ipu-feedback { margin-block: .6rem; padding-inline-start: 1.2rem; overflow-wrap: anywhere; }
+.ipu-feedback li + li { margin-top: .75rem; }
+.integrated-prep .prep-next a { display: inline-block; margin-top: .65rem; }
+@media (max-width: 510px) {
+  .ipu-summary { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .integrated-prep[data-still="false"] .ipu-summary { animation: horizon-arrive .42s ease both; }
+}

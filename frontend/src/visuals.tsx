@@ -78,7 +78,7 @@ export function AnimatedProgressBar({ answered, total }: { answered: number; tot
 
   return <div className="progress-group">
     <div className="progress-caption"><span>Progresso</span><span>{percentage}%</span></div>
-    <div className="progress-track" role="progressbar" aria-label="Perguntas respondidas" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered} aria-valuetext={answered + ' de ' + total + ' perguntas respondidas'}>
+    <div className="progress-track" role="progressbar" aria-label="Progresso da avaliação" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
       <span className="progress-fill" style={{ transform: 'scaleX(' + answered / total + ')' }} />
     </div>
   </div>
@@ -96,13 +96,13 @@ export function PageTransition({ children, reducedMotion, direction = 1 }: {
     aria-hidden={!present || undefined}
     custom={direction}
     variants={{
-      enter: (entryDirection: number) => ({ opacity: 0, x: 15 * entryDirection }),
+      enter: (entryDirection: number) => ({ opacity: 0, x: 22 * entryDirection }),
       active: { opacity: 1, x: 0 },
-      leave: (exitDirection: number) => ({ opacity: 0, x: -10 * exitDirection }),
+      leave: (exitDirection: number) => ({ opacity: 0, x: -18 * exitDirection }),
     }}
     initial={reducedMotion ? false : "enter"}
     animate="active"
     exit={reducedMotion ? undefined : "leave"}
-    transition={{ duration: reducedMotion ? 0 : .18, ease: 'easeOut' }}
+    transition={{ duration: reducedMotion ? 0 : .15, ease: 'easeOut' }}
   >{children}</m.div>
 }

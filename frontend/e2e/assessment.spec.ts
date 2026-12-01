@@ -1,8 +1,14 @@
 ﻿import { expect, test, type Page } from '@playwright/test'
 
 test.beforeEach(async ({ page }, info) => {
-  if (info.title.startsWith('3.0')) return
-  await page.route('**/api/questionnaire', (route) => route.continue({ url: route.request().url() + '?version=geral-3' }))
+  if (info.title.startsWith('4.0')) return
+  await page.route('**/api/questionnaire?*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('version') === 'geral-5') {
+      url.searchParams.set('version', info.title.startsWith('3.0 retoma') ? 'geral-4' : 'geral-3')
+    }
+    return route.continue({ url: url.toString() })
+  })
   await page.route('**/api/areas/*/questionnaire?mode=*', (route) =>
     route.continue({ url: route.request().url().split('?')[0] }))
 })
@@ -14,8 +20,12 @@ async function start(page: Page) {
 }
 
 async function answer(page: Page, index: number, final = false) {
-  await page.getByRole('radio').nth(index).check()
+  const options = page.locator('.flow-assessment fieldset:enabled')
+  await expect(options).toBeVisible()
+  const prompt = await page.locator('#question-title').textContent()
+  await options.getByRole('radio').nth(index).check()
   await page.getByRole('button', { name: final ? 'Ver meu resultado' : 'Próxima pergunta' }).click()
+  if (!final) await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(prompt!)
 }
 
 test('fluxo real, edição, progresso, erro, envio único, resultados e aprofundamento múltiplo', async ({ page, request }) => {
@@ -30,7 +40,7 @@ test('fluxo real, edição, progresso, erro, envio único, resultados e aprofund
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(survey.questions[0].prompt)
   await expect(page.getByRole('button', { name: 'Próxima pergunta' })).toBeDisabled()
   await answer(page, 2)
-  await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
+  await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await expect(page.getByRole('radio').nth(2)).toBeChecked()
   await answer(page, 0)
@@ -57,10 +67,10 @@ test('fluxo real, edição, progresso, erro, envio único, resultados e aprofund
     }
   })
 
-  await answer(page, 0, true)
+  await page.locator('.answer').first().dblclick()
   await expect(page.getByRole('alert')).toHaveText('Falha simulada de comunicação.')
   await expect(page.getByRole('radio').first()).toBeChecked()
-  await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
+  await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
   await page.locator('form').evaluate((form: HTMLFormElement) => {
     form.requestSubmit()
     form.requestSubmit()
@@ -130,7 +140,7 @@ test('teclado, temas, animações e layout móvel', async ({ page }) => {
   await expect(page.getByRole('radio').first()).toBeChecked()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
-  await expect(page.getByText('Pergunta 2 de 10')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Voltar', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -139,14 +149,14 @@ test('teclado, temas, animações e layout móvel', async ({ page }) => {
 
 
 test('recupera falha inicial e permite escolher áreas do catálogo sem avaliação geral', async ({ page, context }) => {
-  await page.route('**/api/questionnaire', (route) => route.abort(), { times: 1 })
+  await page.route('**/api/questionnaire?*', (route) => route.abort(), { times: 1 })
   await start(page)
   await expect(page.getByRole('alert')).toHaveText(/Não foi possível carregar/)
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
-  await expect(page.getByText('Pergunta 1 de 10')).toBeVisible()
+  await expect(page.getByRole('radio').first()).toBeVisible()
 
-  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Abandonar avaliação' }).click()
+  await page.getByRole('button', { name: 'Sair da avaliação', exact: true }).click()
   await page.getByRole('link', { name: 'Trilhas profissionais', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Ciências exatas', exact: true }).check()
   await page.getByRole('checkbox', { name: 'Direito', exact: true }).check()
@@ -190,8 +200,8 @@ test('temas das 13 trilhas, navegação do navegador e retorno ao institucional'
 
   await page.goto('/#/aprofundar/direito')
   await expect(root).toHaveAttribute('data-career-theme', 'direito')
-  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Abandonar avaliação' }).click()
+  await page.getByRole('button', { name: 'Sair da avaliação', exact: true }).click()
   await page.goto('/#/trilhas/desconhecida')
   await expect(root).toHaveAttribute('data-career-theme', 'institutional')
 })
@@ -343,16 +353,16 @@ test('ilha restaura o progresso e protege o rascunho e o resultado ao navegar', 
   await expect(island.getByText('Descobrindo seu futuro')).toBeVisible()
   await expect(island.getByRole('link')).toHaveCount(0)
   await answer(page, 2)
-  await expect(progress).toHaveAttribute('aria-valuetext', '1 de 10 respostas')
+  await expect(progress).toHaveAttribute('aria-valuenow', '10')
   await page.goBack()
   await expect(page).toHaveURL(/#\/questionario$/)
   await page.reload()
-  await expect(progress).toHaveAttribute('aria-valuenow', '1')
+  await expect(progress).toHaveAttribute('aria-valuenow', '10')
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await expect(page.getByRole('radio').nth(2)).toBeChecked()
-  page.once('dialog', (dialog) => dialog.dismiss())
   await island.getByRole('button', { name: 'Abandonar avaliação' }).click()
-  await expect(progress).toHaveAttribute('aria-valuenow', '1')
+  await page.getByRole('button', { name: 'Continuar minha avaliação' }).click()
+  await expect(progress).toHaveAttribute('aria-valuenow', '10')
   await finishGeneral(page)
   await page.getByRole('button', { name: 'Pular animação' }).click()
   await expect(island.getByRole('navigation').getByRole('link')).toHaveText(['Minha Jornada', 'Meu resultado'])
@@ -372,23 +382,21 @@ test('ilha restaura o progresso e protege o rascunho e o resultado ao navegar', 
 
 test('3.0 retoma o rascunho, percorre 60 perguntas e separa desconhecimento', async ({ page }) => {
   await start(page)
-  await expect(page.getByText('Pergunta 1 de 60')).toBeVisible()
+  await expect(page.getByRole('radio').first()).toBeVisible()
   await answer(page, 5)
   await page.reload()
-  await expect(page.getByText('Pergunta 2 de 60')).toBeVisible()
-  await page.getByRole('button', { name: 'Revisar respostas' }).click()
-  await expect(page.getByRole('heading', { name: 'Revisar respostas' })).toBeVisible()
-  await page.getByRole('button', { name: 'Voltar à avaliação' }).click()
+  await expect(page.getByRole('radio').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Revisar respostas' })).toHaveCount(0)
   for (let i = 1; i < 60; i++) {
     await answer(page, 5, i === 59)
     if (i === 29) {
       await expect(page.getByRole('heading', { name: 'Uma pausa na metade da avaliação' })).toBeVisible()
       await page.reload()
-      await expect(page.getByText(/Faltam 30 perguntas/)).toBeVisible()
+      await expect(page.getByText(/A próxima etapa é/)).toBeVisible()
       await page.getByRole('button', { name: 'Continuar avaliação' }).click()
       await page.getByRole('button', { name: 'Voltar', exact: true }).click()
       await answer(page, 5)
-      await expect(page.getByText('Pergunta 31 de 60')).toBeVisible()
+      await expect(page.getByRole('radio').first()).toBeVisible()
     }
   }
   await page.getByRole('button', { name: 'Pular animação' }).click()
@@ -544,7 +552,7 @@ test('Finalizar jornada exporta o resumo e limpa a sessão antes do próximo est
   await expect(page.getByText('Estudante anterior', { exact: true })).toHaveCount(0)
   await page.getByLabel('Como podemos chamar você?').fill('Próximo estudante')
   await page.getByRole('button', { name: 'Começar questionário' }).click()
-  await expect(page.getByText('Pergunta 1 de 10')).toBeVisible()
+  await expect(page.getByRole('radio').first()).toBeVisible()
 })
 
 test('Jornada sem afinidade ou notas continua acessível durante uma falha do cálculo', async ({ page, request }) => {
@@ -552,11 +560,14 @@ test('Jornada sem afinidade ou notas continua acessível durante uma falha do c�
   await page.addInitScript((profile) => sessionStorage.setItem('proficiencia:avaliacao-v2', JSON.stringify({
     general: { name: 'Estudante', result: profile, choices: [] }, supplements: {}, queue: [],
   })), { ...result, recommendations: [] })
+  await page.addInitScript(() => sessionStorage.setItem('proficiencia:academico', JSON.stringify({
+    course: '', target: '', record: { origin: 'enem', scores: {} },
+  })))
   await page.route('**/api/academic/preparation', (route) => route.abort(), { times: 1 })
   await page.setViewportSize({ width: 360, height: 780 })
   await page.goto('/#/jornada')
   await expect(page.getByText(/Nenhuma área atingiu o limite experimental/)).toBeVisible()
-  await expect(page.getByRole('alert')).toContainText('Suas informações foram mantidas')
+  await expect(page.getByRole('alert')).toContainText('Os dados salvos foram mantidos')
   await page.getByRole('alert').getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('meter')).toHaveCount(0)
@@ -564,4 +575,92 @@ test('Jornada sem afinidade ou notas continua acessível durante uma falha do c�
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'humanas')
   await expect(page.getByText('Índice de interesse na área')).toHaveCount(0)
   expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+test('4.0 integra interesses, conhecimentos e hábitos e abre o IPU sem uma segunda chamada', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let secondaryCalls = 0
+  page.on('request', (request) => { if (request.url().includes('/api/academic/preparation')) secondaryCalls++ })
+  const loaded = page.waitForResponse('**/api/questionnaire?version=geral-5')
+  await start(page)
+  const survey = await (await loaded).json()
+  await expect(page.getByRole('radio').first()).toBeVisible()
+  await answer(page, 4)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(survey.questions[1].prompt)
+  for (let step = 1; step < 60; step++) {
+    if (step === 30) {
+      await page.getByRole('button', { name: 'Continuar avaliação' }).click()
+      await expect(page.getByText('Conhecimentos acadêmicos', { exact: true })).toBeVisible()
+      await expect(page.getByText('Não sei ou prefiro não responder')).toBeVisible()
+    }
+    if (step === 55) await expect(page.getByText('Hábitos e dificuldades', { exact: true })).toBeVisible()
+    await answer(page, step < 30 ? 4 : 0, step === 59)
+  }
+  await page.getByRole('button', { name: 'Pular animação' }).click()
+  await expect(page.getByText('25 de 25 questões acadêmicas avaliadas')).toBeVisible()
+  await page.getByRole('link', { name: 'Ver prioridades na Minha Jornada' }).click()
+  await expect(page.getByRole('heading', { name: 'Seu futuro começa agora.' })).toBeVisible()
+  await expect(page.getByRole('meter')).toHaveCount(5)
+  await expect(page.getByText('Informar minhas notas', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Seu próximo passo' })).toBeVisible()
+  expect(secondaryCalls).toBe(0)
+  expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.locator('.prep-footer').getByRole('button', { name: 'Finalizar jornada' }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Encerrar e liberar para o próximo estudante' }).click()
+  await expect(page.getByLabel('Como podemos chamar você?')).toHaveValue('')
+  await page.goto('/#/resultado')
+  await expect(page.getByText(/Nenhum resultado disponível nesta aba/)).toBeVisible()
+  await expect(page.getByText('25 de 25 questões acadêmicas avaliadas')).toHaveCount(0)
+})
+
+test('clique duplo confirma uma pergunta por vez e Escape conserva seleção e foco', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await start(page)
+  const question = page.getByRole('heading', { level: 1 })
+  await expect(page.getByRole('radio').first()).toBeVisible()
+  const first = await question.textContent()
+  const choices = page.locator('.answer')
+  await choices.nth(1).click()
+  await expect(question).toHaveText(first!)
+  await expect(page.getByRole('radio').nth(1)).toBeChecked()
+  await choices.nth(2).click()
+  await expect(question).toHaveText(first!)
+  await choices.nth(3).dblclick()
+  await expect(question).not.toHaveText(first!)
+  await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
+  const second = await question.textContent()
+  await expect(page.getByRole('button', { name: 'Próxima pergunta' })).toBeDisabled()
+  const abandon = page.getByRole('button', { name: 'Abandonar avaliação' })
+  await abandon.click()
+  await expect(page.getByRole('dialog', { name: 'Já vai embora?' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continuar minha avaliação' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(abandon).toBeFocused()
+  await expect(question).toHaveText(second!)
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await expect(page.getByRole('radio').nth(3)).toBeChecked()
+  await abandon.click()
+  await page.getByRole('button', { name: 'Sair da avaliação', exact: true }).click()
+  await expect(page.getByLabel('Como podemos chamar você?')).toHaveValue('')
+  await expect(page.getByLabel('Como podemos chamar você?')).toBeFocused()
+  expect(await page.evaluate(() => sessionStorage.getItem('proficiencia:rascunho:geral'))).toBeNull()
+})
+
+test.describe('avaliação por toque', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  test('dois toques confirmam a escolha', async ({ page }) => {
+    await start(page)
+    const heading = page.getByRole('heading', { level: 1 })
+    await expect(page.getByRole('radio').first()).toBeVisible()
+    const initial = await heading.textContent()
+    const choice = page.locator('.answer').first()
+    await choice.tap()
+    await expect(heading).toHaveText(initial!)
+    await choice.tap()
+    await expect(heading).not.toHaveText(initial!)
+    await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
+  })
 })

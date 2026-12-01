@@ -173,7 +173,7 @@ def test_legacy_questionnaire_submissions_keep_their_original_version():
 
 def test_v4_coverage_unknown_and_exploration_bands():
     from app.vocational_bank import QUESTIONS_60
-    survey = client.get("/api/questionnaire").json()
+    survey = client.get("/api/questionnaire", params={"version": "geral-4"}).json()
     assert survey["version"] == "geral-4" and len(survey["questions"]) == 60
     assert set(Counter(q["category"] for q in survey["questions"]).values()) == {10}
     assert set(Counter(area for q in QUESTIONS_60 for area in q.areas).values()) == {4, 5}

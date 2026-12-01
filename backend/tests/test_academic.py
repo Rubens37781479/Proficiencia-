@@ -83,3 +83,9 @@ def test_preparation_uses_reference_for_matching_ies_course_and_campus(tmp_path,
     assert result["method"] == "weighted" and result["current"] == 628.89 and result["target"] == 690
     assert result["priorities"] == ["linguagens", "matematica"]
     assert len(result["references"]) == 1
+    observed = dict.fromkeys(scores, 65)
+    observed.update(matematica=60, humanas=20)
+    integrated = client.post("/api/academic/preparation", json={"observed": observed, "offer_id": offer["id"]}).json()
+    assert integrated["method"] == "weighted" and integrated["reference"] == 0
+    assert integrated["study_areas"][0]["id"] == "matematica"
+    assert "current" not in integrated

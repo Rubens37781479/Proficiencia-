@@ -9,9 +9,11 @@ import { Assessment } from './assessment'
 import { AnimatedBackground, AnimatedButton, GlassCard } from './visuals'
 import { careerTheme, themeStyle } from './career-themes'
 import { Navbar, type PageSection } from './navbar'
-import { domMax, LazyMotion, LayoutGroup, MotionConfig, useReducedMotion } from 'motion/react'
+import { AnimatePresence, domMax, LazyMotion, LayoutGroup, MotionConfig, useReducedMotion } from 'motion/react'
+import { AssessmentExit } from './assessment-exit'
 import { CareerRevealAnimation } from './career-reveal'
 import { AcademicJourney, journeyKey, readJourney } from './academic-journey'
+import { IntegratedPreparation } from './integrated-preparation'
 import { favoritesKey } from './institution-search'
 import { EndingGlow, JourneyFarewell } from './journey-farewell'
 import { CareerPractice } from './career-practice'
@@ -113,6 +115,7 @@ function App() {
   const [journeyTheme, setJourneyTheme] = useState<string>()
   const [journeyVersion, setJourneyVersion] = useState(0)
   const [farewell, setFarewell] = useState(false)
+  const [exitOpen, setExitOpen] = useState(false)
   const [ending, setEnding] = useState<{ trail?: Trail; dark: boolean }>()
   const [query, setQuery] = useState('')
   const [session, setSession] = useState(loadSession)
@@ -173,6 +176,7 @@ function App() {
       setRequestedRoute(location.hash)
       setName('')
       setFarewell(false)
+      setExitOpen(false)
       setEnding(undefined)
       setRevealPhase(undefined)
       setJourneyTheme(undefined)
@@ -277,6 +281,7 @@ function App() {
 
   function completeGeneral(result: GeneralResult, choices: string[]) {
     if (!generalDraft) return
+    setExitOpen(false)
     resultScroll.current = 0
     setRevealPhase("opening")
     setSession((current) => ({ ...current, active: undefined, general: { name: generalDraft.name, result, choices } }))
@@ -284,6 +289,7 @@ function App() {
   }
 
   function completeSupplement(result: SupplementResult) {
+    setExitOpen(false)
     setSession((current) => ({
       ...current,
       active: undefined,
@@ -331,6 +337,7 @@ function App() {
     setProgress(undefined)
     setRevealPhase(undefined)
     setFarewell(false)
+    setExitOpen(false)
     resultScroll.current = 0
     setSession({ supplements: {}, queue: [] })
     navigate('', true)
@@ -361,6 +368,7 @@ function App() {
       !session.general.result.recommendations.length ? 'Nenhuma área atingiu o limite experimental de afinidade.' : '',
       farewellJourney?.offer?.course || farewellJourney?.course, farewellJourney?.institution,
       goal ? 'Meta pessoal: ' + goal + ' pontos' : '',
+      session.general.result.academic?.ipu != null ? 'IPU experimental: ' + session.general.result.academic.ipu.toLocaleString('pt-BR') + '/100' : '',
       'Próximo passo: consulte a instituição e o edital vigente e explore as áreas que despertaram seu interesse.',
     ].filter(Boolean).join('\n')
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
@@ -371,25 +379,15 @@ function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  function abandon() {
-    if (!window.confirm('Abandonar esta avaliação? As respostas deste questionário serão apagadas.')) return
-    clearAssessmentDraft(supplementTrail?.id)
-    if (generalDraft) {
-      try { sessionStorage.removeItem('proficiencia:rascunho-nome') } catch { /* Legacy draft. */ }
-    }
-    setSession((current) => ({ ...current, active: undefined }))
-    navigate(supplementTrail ? '/trilhas/' + supplementTrail.id : '', true)
-  }
-
   return <div className="app-shell" data-ending={ending ? '' : undefined} data-animations-paused={paused} data-career-theme={pageTheme?.id ?? 'institutional'} style={themeStyle(pageTheme, dark)}>
     <AnimatedBackground paused={paused} theme={pageTheme} dark={dark} richer={!!general || showJourney}
       dimmed={revealing && !simplified && revealPhase === "opening"} wave={!simplified && (!!ending || (revealing && revealPhase === "wave") || !!resultDetail || !!trail || (showJourney && !!journeyTheme))} />
     <Navbar active={section} stage={revealing ? 'reveal' : showQuestions || supplementTrail ? 'assessment' : session.general ? 'result' : 'initial'}
       progress={progress} dark={dark} paused={paused} style={themeStyle(islandTheme, dark)}
-      route={route} onTheme={toggleTheme} onPause={toggleAnimations} onAbandon={abandon} onFinish={() => setFarewell(true)} />
+      route={route} onTheme={toggleTheme} onPause={toggleAnimations} onAbandon={() => setExitOpen(true)} onFinish={() => setFarewell(true)} />
     <main className={'scene' + (showQuestions || supplementTrail ? ' scene-questionnaire' : '')}>
       <div className="container scene-content">
-        {showJourney ? <AcademicJourney key={journeyVersion} vocational={session.general?.result} dark={dark} still={simplified} onTheme={setJourneyTheme} onFinish={() => setFarewell(true)} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
+        {showJourney ? <AcademicJourney key={journeyVersion} vocational={session.general?.result} name={session.general?.name} dark={dark} still={simplified} onTheme={setJourneyTheme} onFinish={() => setFarewell(true)} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
           onWave={beginWave} onComplete={finishReveal} /> : trail ? <div className="career-page" key={trail.id}>
           <nav className="breadcrumbs" aria-label="Caminho da área profissional">
             <ol>
@@ -414,6 +412,7 @@ function App() {
           mode={supplementTrail ? (session.general?.result.recommendations.some(({ id, band }) =>
             id === supplementTrail.id && band === 'muito-alta') ? 'foco' : 'breve') : undefined}
           name={generalDraft?.name ?? session.general?.name ?? ''}
+          still={simplified}
           onProgress={setProgress}
           onGeneral={completeGeneral}
           onSupplement={completeSupplement}
@@ -439,6 +438,7 @@ function App() {
           still={simplified} supplement={!!session.supplements[resultDetail.id]} />
         : general ? <CareerHorizon result={general.result} items={recommendations} heading={heading}
           dark={dark} still={simplified} selection={selection} nextArea={nextArea}
+          academicSummary={general.result.academic && <IntegratedPreparation report={general.result.academic} still={simplified} summary />}
           onToggle={toggleSelection} onStart={startSelection} onForget={forget} onRestart={restart}
           onOpen={() => { resultScroll.current = window.scrollY }} /> : showCatalog ? <>
           <section className="banner intro">
@@ -482,6 +482,10 @@ function App() {
         </section>}
       </div>
     </main>
+    <AnimatePresence>
+      {exitOpen && (showQuestions || supplementTrail) && <AssessmentExit still={simplified}
+        onContinue={() => setExitOpen(false)} onExit={reset} />}
+    </AnimatePresence>
     {farewell && session.general && <JourneyFarewell name={session.general.name} affinity={affinity}
       course={farewellJourney?.offer?.course || farewellJourney?.course || ''} trail={farewellTrail}
       style={themeStyle(careerTheme(farewellTrail?.id), dark)} still={simplified} onSave={saveSummary}
