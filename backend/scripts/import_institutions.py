@@ -3,6 +3,7 @@ import argparse
 import csv
 import io
 import os
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -10,10 +11,15 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
-from zipfile import ZipFile
+from urllib.request import urlopen
+from zipfile import BadZipFile, ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.institutions import DEFAULT_DB, MODALITIES, SCHEMA_VERSION, SOURCE, STATES, course_key, normalized
+from app.institutions import MODALITIES, SCHEMA_VERSION, SOURCE, STATES, catalog_path, course_key, normalized
+
+OFFICIAL_ARCHIVES = {
+    2025: "https://download.inep.gov.br/microdados/microdados_censo_educacao_superior_2025.zip",
+}
 
 SCHEMA = """
 CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -179,19 +185,37 @@ def import_zip(path, year, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", required=True, type=int)
-    parser.add_argument("--output", type=Path, default=DEFAULT_DB)
+    parser.add_argument("--output", type=Path, default=catalog_path())
     parser.add_argument("--zip", type=Path)
+    parser.add_argument("--download", action="store_true", help="Baixar a edição publicada pelo Inep.")
     parser.add_argument("--ies", type=Path)
     parser.add_argument("--courses", type=Path)
     args = parser.parse_args()
-    if args.zip and not (args.ies or args.courses):
+    if args.download:
+        if args.zip or args.ies or args.courses or args.year not in OFFICIAL_ARCHIVES:
+            parser.error("--download aceita apenas a edição 2025, sem arquivos locais.")
+        url = OFFICIAL_ARCHIVES[args.year]
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                archive = Path(directory) / "inep.zip"
+                with urlopen(url, timeout=45) as response, archive.open("wb") as target:
+                    shutil.copyfileobj(response, target, length=1024 * 1024)
+                count = import_zip(archive, args.year, args.output)
+        except (BadZipFile, OSError, ValueError) as error:
+            parser.exit(1, f"Falha ao baixar ou importar {url}: {error}\n")
+    elif args.zip and not (args.ies or args.courses):
         count = import_zip(args.zip, args.year, args.output)
     elif not args.zip and args.ies and args.courses:
         with text_input(lambda: args.ies.open("rb")) as ies, text_input(lambda: args.courses.open("rb")) as courses:
             count = import_catalog(ies, courses, args.year, args.output)
     else:
-        parser.error("Informe --zip ou os dois arquivos --ies e --courses.")
+        parser.error("Informe --download, --zip ou os dois arquivos --ies e --courses.")
     print(f"{count} registros importados para {args.output}")
+    with closing(sqlite3.connect(args.output.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        institutions, municipalities, states = db.execute(
+            "SELECT COUNT(DISTINCT ies_code), COUNT(DISTINCT city_code), COUNT(DISTINCT state) FROM institutions"
+        ).fetchone()
+    print(f"Edição {args.year}: {institutions} instituições, {municipalities} municípios com código IBGE e {states} UFs.")
 
 
 if __name__ == "__main__":

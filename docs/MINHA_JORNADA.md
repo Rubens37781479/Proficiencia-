@@ -1,4 +1,4 @@
-﻿# Minha Jornada — orientação e preparação universitária
+# Minha Jornada — orientação e preparação universitária
 
 A Jornada permite escolher uma das 13 áreas, selecionar uma graduação e encontrar cursos e instituições. Uma afinidade líder única é selecionada automaticamente. Em caso de empate, o estudante escolhe uma área. As notas e a meta são opcionais. O painel pode ser usado mesmo sem completar a avaliação vocacional.
 
@@ -20,7 +20,13 @@ O botão **Finalizar jornada** abre um resumo e permite baixá-lo em texto. O ar
 
 A edição mais recente publicada pelo Inep é a de 2025. O importador lê os cadastros de instituições e cursos da mesma edição. Consulte o dicionário que acompanha o ZIP antes de adotar outra edição. A última tentativa nesta instalação falhou no download, então ainda não há uma base nacional importada. [Microdados oficiais do Inep](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior)
 
-Baixe o ZIP de 2025 pela página do Inep e execute na raiz do projeto:
+Para baixar e importar a edição de 2025 em uma etapa, execute na raiz do projeto:
+
+```powershell
+.\.venv\Scripts\python.exe backend/scripts/import_institutions.py --year 2025 --download
+```
+
+Se o servidor do Inep estiver indisponível, salve o ZIP oficial quando o download estiver acessível e importe o arquivo local:
 
 ```powershell
 .\.venv\Scripts\python.exe backend/scripts/import_institutions.py --year 2025 --zip "$env:USERPROFILE\Downloads\microdados_censo_educacao_superior_2025.zip"
@@ -54,17 +60,17 @@ Todos os caminhos abaixo começam em `/api/institutions` e aparecem no Swagger e
 
 A busca ignora caixa, acentos e pontuação. Os aliases em `backend/app/institutions.py` resolvem títulos equivalentes, incluindo singular e plural de Sistemas de Informação. Se não houver título exato, nomes próximos aparecem como sugestões separadas. Ciência da Computação e Engenharia de Software seguem independentes.
 
-O contador usa `institution_total` para contar códigos distintos de IES depois dos filtros. `total` continua representando os registros paginados de oferta. O seletor de cidades usa os registros existentes do curso e os códigos do cache do IBGE. A opção de explorar cidades próximas usa a Região Geográfica Imediata do IBGE quando esse vínculo está disponível, sem pedir GPS. Sem a base do Inep, os seletores geográficos permanecem disponíveis por meio do IBGE e a interface identifica a lista complementar como parcial.
+Minha Jornada usa `group_by=institution`, que agrupa pelo código da IES antes de ordenar e paginar. Nesse modo, `total` conta as instituições e a lista recebe apenas o código da IES e o nome oficial. No modo padrão, `institution_total` conta códigos distintos depois dos filtros. O modo padrão continua paginando as ofertas.
 
-### Fotografias e favoritos
+O seletor de estado carrega as 27 UFs do cache oficial do IBGE. Quando o Censo está disponível, o de municípios lista as localidades com ofertas do curso no estado selecionado. Durante uma indisponibilidade, o seletor usa o cadastro do IBGE como referência geográfica e a interface identifica as referências institucionais complementares. A graduação vem do objetivo salvo em Minha Jornada e a pesquisa pode ser concluída sem escolher uma instituição.
 
-Os cards consultam `frontend/public/university-media/index.json` de forma assíncrona. As chaves usam código da IES e código IBGE ou nome normalizado da cidade. As imagens aprovadas são servidas pelo próprio frontend com carregamento tardio. Para incluir uma imagem, registre autoria, fonte e licença no manifesto e publique a mídia local. A fotografia da Reitoria da UFMG, campus Pampulha, é de Galabel Morea, licenciada em CC BY-SA 4.0. O card usa uma composição temática quando o arquivo está ausente ou falha. [Arquivo original no Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Entranda_principal_da_Reitoria_UFMG_2023.jpg) · [Licença CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+O importador e a API usam `PROFICIENCIA_INSTITUTIONS_DB` quando configurado. O caminho padrão é `database/institutions.sqlite3`. O backend registra nos logs quando o arquivo está ausente, incompatível ou apresenta erro de leitura.
 
-Favoritos ficam na sessão da aba até a finalização da Jornada. A comparação aceita até três registros e exibe referências de ingresso correspondentes à instituição, ao curso e ao local de oferta quando configuradas no servidor.
+Ao finalizar, o importador informa os totais de ofertas, IES, municípios com código IBGE e UFs. Após importar, verifique se `GET /api/institutions/geography?course=Sistemas%20de%20Informação&state=BA` responde com `status: ready`. Para testar o município, consulte `GET /api/institutions?course=Sistemas%20de%20Informação&state=BA&city_code=2924009&group_by=institution`. O estado `unavailable` com `source.availability: not_imported` indica que o SQLite não foi encontrado. Apenas uma consulta `ready` com total zero indica que a combinação não foi localizada na edição consultada.
 
 ### O caso UniRios
 
-A instituição publica o curso presencial de bacharelado **Sistema de Informação** em Paulo Afonso, Bahia, com duração de oito semestres. O extrato institucional de diplomas informa o código da IES **2222** e o código de curso **73140**. A página mostra essa referência com atribuição institucional quando a base está indisponível ou a consulta não encontra correspondência. Ela não integra o SQLite do Inep. [Página da graduação](https://www.unirios.edu.br/graduacao/sistema-de-informacao) · [Extrato institucional de diplomas, pág. 8](https://www.unirios.edu.br/arquivos/files/nae/extrato_registro_de_diplomas/2025.05.16_extrato_de_registro_de_diplomas.pdf#page=8)
+A instituição publica o curso presencial de bacharelado **Sistema de Informação** em Paulo Afonso, Bahia, com duração de oito semestres. O extrato institucional de diplomas informa o código da IES **2222** e o código de curso **73140**. A página mostra essa referência na lista complementar quando a base está indisponível. Ela não integra o SQLite do Inep. [Página da graduação](https://www.unirios.edu.br/graduacao/sistema-de-informacao) · [Extrato institucional de diplomas, pág. 8](https://www.unirios.edu.br/arquivos/files/nae/extrato_registro_de_diplomas/2025.05.16_extrato_de_registro_de_diplomas.pdf#page=8)
 
 A presença de **73140** na edição do Inep de 2025 permanece pendente devido à falha no download. Após a importação, consulte `GET /api/institutions/courses/73140` e confirme o código da IES, a UF `BA` e o município IBGE `2924009`. Um registro pode variar entre edições e uma consulta vazia indica somente que a combinação não foi localizada na base. Confirme situação, local de oferta e vagas atuais no [Cadastro e-MEC](https://emec.mec.gov.br/) e com a instituição.
 
@@ -79,3 +85,9 @@ O contrato em `backend/app/selection_catalog.py` separa instituição, curso, ca
 A pesquisa de instituições usa apenas curso e filtros públicos. Não envia localização precisa, nome ou notas do estudante. O catálogo é um SQLite local de consulta, sem cadastro de estudantes. Metas e notas ficam na sessão da aba até o encerramento da jornada. Para uso em escola, permanecem necessárias revisão pedagógica e avaliação institucional de privacidade, retenção, consentimento quando aplicável e controles de acesso. Veja [Segurança e privacidade](SEGURANCA_LGPD.md).
 
 Os testes do importador usam arquivos pequenos declaradamente sintéticos para validar correspondência, filtros e ausência de dados. A aplicação não carrega esses arquivos. A disponibilidade e a cobertura do ZIP nacional precisam ser verificadas com a primeira carga real.
+
+## Objetivo profissional e prioridades
+
+O resultado vocacional, as respostas e o IPU pertencem à avaliação original. O objetivo escolhido na Jornada é salvo na sessão da aba e pode ser alterado no card principal ou pelo botão **Quero explorar outra carreira** do resultado. Os seletores usam a mesma graduação e a busca apresenta as cidades associadas aos filtros vigentes. Uma mudança de graduação limpa a localização anterior e a instituição vinculada ao objetivo.
+
+A preparação usa prioridade = (100 − desempenho observado) × peso relativo. Na ausência de referência de ingresso, a preparação atribui peso pedagógico 1,5 às áreas sugeridas para o curso ou área profissional e peso 1 às demais. Os pesos são normalizados entre as áreas com evidência. Por exemplo, Medicina destaca Ciências da Natureza e Matemática. As sugestões por curso e por área estão em `backend/app/academic.py`. Os pesos oficiais de uma referência válida têm precedência. O IPU mantém o cálculo e os dados originais.

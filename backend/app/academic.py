@@ -5,7 +5,7 @@ from math import isfinite
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from .institutions import snapshot
+from .institutions import course_key, snapshot
 from .selection_catalog import Area as EnemArea, Score, admissions_for
 from .integrated import priority_rows
 
@@ -120,6 +120,18 @@ def project_goal(body: GoalProjection, response: Response):
 
 
 AREAS = ("matematica", "natureza", "linguagens", "humanas", "redacao")
+PEDAGOGICAL_AREAS = {
+    "tecnologia": ("matematica",), "saude": ("natureza",), "direito": ("humanas", "redacao"),
+    "engenharia": ("matematica", "natureza"), "negocios": ("matematica", "linguagens"),
+    "educacao": ("linguagens", "humanas"), "psicologia": ("humanas", "natureza"),
+    "design": ("linguagens",), "comunicacao": ("linguagens", "redacao"),
+    "humanas": ("humanas", "redacao"), "exatas": ("matematica", "natureza"),
+    "biologicas": ("natureza",), "agrarias": ("natureza", "matematica"),
+}
+PEDAGOGICAL_COURSES = {
+    "medicina": ("natureza", "matematica"), "sistemas de informacao": ("matematica", "linguagens"),
+    "pedagogia": ("linguagens", "redacao"), "psicologia": ("humanas", "natureza"),
+}
 
 
 class Preparation(BaseModel):
@@ -129,6 +141,8 @@ class Preparation(BaseModel):
     offer_id: Annotated[str, Field(max_length=250)] | None = None
     reference: Annotated[int, Field(ge=0, le=1000)] | None = None
     observed: dict[EnemArea, Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] | None] | None = None
+    goal_area: Annotated[str, Field(max_length=40)] | None = None
+    goal_course: Annotated[str, Field(max_length=150)] | None = None
 
 
 @router.post("/preparation")
@@ -155,7 +169,10 @@ def preparation(body: Preparation, response: Response):
                 and any(declared.values()))
     weights = declared if weighted else dict.fromkeys(AREAS, 1)
     if body.observed is not None:
-        return {"study_areas": priority_rows(body.observed, weights if weighted else None),
+        emphasized = PEDAGOGICAL_COURSES.get(course_key(body.goal_course or ""), PEDAGOGICAL_AREAS.get(body.goal_area, ()))
+        suggested = {area: 1.5 if area in emphasized else 1 for area in AREAS}
+        return {"study_areas": priority_rows(body.observed, weights if weighted else suggested),
+                "weight_basis": "official" if weighted else "pedagogical" if emphasized else "equal",
                 "method": "weighted" if weighted else "simple", "references": references,
                 "reference": selected if reference else None}
     target = body.target if body.target is not None else reference.cutoff if reference else None

@@ -1,102 +1,103 @@
-﻿import { expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { chooseObjectiveOption } from './objective-tools'
 
-test('Jornada consulta Bahia e Paulo Afonso e distingue a referência publicada pela UniRios', async ({ page }) => {
+test('usa o objetivo salvo e identifica referências verificadas quando o catálogo está indisponível', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.route(/\/api\/institutions\?/, (route) => {
-    const filters = new URL(route.request().url()).searchParams
-    if (filters.get('city_code')) {
-      expect(['Sistemas de Informação', 'Sistema de Informacao']).toContain(filters.get('course'))
-      expect(filters.get('state')).toBe('BA')
-      expect(filters.get('city_code')).toBe('2924009')
-    }
-    return route.fulfill({ json: {
-      status: 'unavailable', items: [], total: 0, page_size: 9,
-      source: { label: 'Inep', url: 'https://www.gov.br/inep/' },
-    } })
-  })
+  await page.route('**/api/institutions/geography?*', (route) => route.fulfill({ json: { status: 'unavailable', cities: [] } }))
+  await page.route('**/api/institutions?*', (route) => route.fulfill({ json: {
+    status: 'unavailable', items: [], total: 0, page_size: 12,
+    source: { label: 'Inep', url: 'https://www.gov.br/inep/', availability: 'not_imported' },
+  } }))
   await page.goto('/#/jornada')
-  await page.getByRole('combobox', { name: 'Área profissional' }).selectOption({ label: 'Tecnologia e programação' })
-  await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Sistemas de Informação')
-  await page.getByText('Filtros de instituições').click()
-  await expect(page.getByRole('option', { name: 'Bahia', exact: true })).toHaveCount(1)
-  await page.getByRole('combobox', { name: 'Em qual estado você deseja estudar?', exact: true }).selectOption('BA')
-  const city = page.getByRole('combobox', { name: 'Em qual cidade você deseja estudar?' })
+  await chooseObjectiveOption(page, 'Área profissional', 'Tecnologia e programação')
+  await chooseObjectiveOption(page, 'Graduação', 'Sistemas de Informação')
+  const section = page.locator('#onde-estudar')
+  await expect(section.getByRole('heading', { name: 'Onde começa seu futuro?' })).toBeVisible()
+  await expect(section.getByRole('heading', { name: 'Sistemas de Informação' })).toBeVisible()
+  const state = section.getByRole('combobox', { name: 'Em qual estado?' })
+  const city = section.getByRole('combobox', { name: 'Em qual cidade?' })
+  await expect(state.getByRole('option')).toHaveCount(28)
+  await expect(state.getByRole('option', { name: 'Distrito Federal' })).toHaveCount(1)
+  await section.getByRole('textbox', { name: 'Pesquisar estado' }).fill('distrito')
+  await expect(state.getByRole('option')).toHaveCount(2)
+  await section.getByRole('textbox', { name: 'Pesquisar estado' }).clear()
+  await expect(city).toBeDisabled()
+  await state.selectOption('BA')
+  const search = page.waitForRequest((request) => new URL(request.url()).searchParams.get('city_code') === '2924009')
   await city.selectOption({ label: 'Paulo Afonso' })
-  await expect(city.getByRole('option', { name: 'Belo Horizonte' })).toHaveCount(0)
-  await page.getByRole('textbox', { name: 'Nome da instituição' }).fill('UniRios')
-  await expect(page.getByText('A base nacional do Inep ainda não foi importada nesta instalação.')).toBeVisible()
-  const offer = page.locator('.journey-university')
-  await expect(offer).toHaveCount(1)
-  await expect(offer).toContainText('Centro Universitário do Rio São Francisco (UniRios)')
-  await expect(offer).toContainText('Paulo Afonso · BA')
-  await expect(offer.getByRole('link', { name: 'Conhecer a instituição' })).toHaveAttribute('href',
-    'https://www.unirios.edu.br/graduacao/sistema-de-informacao')
-  await offer.getByText('Ver detalhes do curso', { exact: true }).click()
-  await expect(offer).toContainText('73140')
-  await offer.getByRole('button', { name: 'Comparar instituição' }).click()
-  await expect(page.getByRole('region', { name: 'Comparação de instituições' })).toContainText('UniRios')
-  await offer.getByRole('button', { name: 'Escolher como meu objetivo' }).click()
-  await expect(page.locator('#meta')).toContainText('UniRios')
-  await Promise.all([
-    page.waitForRequest((request) => new URL(request.url()).searchParams.get('course') === 'Sistema de Informacao'),
-    page.getByRole('textbox', { name: 'Qual graduação você deseja cursar?' }).fill('Sistema de Informacao'),
-  ])
-  await expect(offer.first()).toContainText('Sistema de Informação')
-  await page.getByRole('combobox', { name: 'Em qual estado você deseja estudar?', exact: true }).selectOption('MG')
+  const filters = new URL((await search).url()).searchParams
+  expect(filters.get('course')).toBe('Sistemas de Informação')
+  expect(filters.get('state')).toBe('BA')
+  expect(filters.get('group_by')).toBe('institution')
+  await expect(section.getByText(/A base nacional do Inep ainda não foi importada/)).toBeVisible()
+  await expect(section.getByRole('listitem')).toHaveText('Centro Universitário do Rio São Francisco (UniRios)')
+  await expect(section.locator('img')).toHaveCount(0)
+  await page.reload()
+  await expect(city).toHaveValue('2924009')
+  await state.selectOption('MG')
   await expect(city).toHaveValue('')
   await expect(city.getByRole('option', { name: 'Paulo Afonso' })).toHaveCount(0)
   expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('catálogo encadeia cidades, pagina, mostra imagens ausentes e descarta consultas anteriores', async ({ page }) => {
-  const states = [{ code: 'BA', name: 'Bahia' }, { code: 'MG', name: 'Minas Gerais' }]
-  const offer = (id: string, name: string) => ({ id, name, city: 'Belo Horizonte', city_code: '3106200', state: 'MG',
-    ies_code: id, course: 'Psicologia', category: 'Pública', modality: 'Presencial', degree: 'Bacharelado' })
+test('catálogo atualiza municípios por curso, pagina instituições e descarta buscas antigas', async ({ page }) => {
   await page.route('**/api/institutions/geography?*', async (route) => {
-    const state = new URL(route.request().url()).searchParams.get('state')
+    const { searchParams } = new URL(route.request().url())
+    const state = searchParams.get('state')
     if (state === 'BA') await new Promise((resolve) => setTimeout(resolve, 400))
-    await route.fulfill({ json: { status: 'ready', states, cities: state === 'MG'
-      ? [{ code: '3106200', name: 'Belo Horizonte', region: 310001 }, { code: '3106705', name: 'Betim', region: 310001 }]
-      : state === 'BA' ? [{ code: '2924009', name: 'Paulo Afonso', region: 290024 }] : [] } })
+    await route.fulfill({ json: { status: 'ready', cities: state === 'MG'
+      ? [{ code: '3106200', name: 'Belo Horizonte' }, { code: '3106705', name: 'Betim' }]
+      : state === 'BA' ? [{ code: '2924009', name: 'Paulo Afonso' }] : [] } })
   })
-  await page.route(/\/api\/institutions\?/, (route) => {
+  await page.route('**/api/institutions?*', (route) => {
     const query = new URL(route.request().url()).searchParams
+    expect(query.get('group_by')).toBe('institution')
     const pageNumber = Number(query.get('page'))
-    const city = query.get('city_code')
-    return route.fulfill({ json: { status: 'ready', institution_total: city === '3106705' ? 0 : 2,
-      total: city === '3106705' ? 0 : 3, page_size: 2, items: city === '3106705' ? [] : pageNumber === 1
-        ? [offer('575', 'Universidade com foto'), offer('700', 'Faculdade sem foto')] : [offer('701', 'Terceira oferta')],
+    const empty = query.get('city_code') === '3106705'
+    const items = pageNumber === 1 ? [{ id: '575', name: 'Universidade A' }] : [{ id: '701', name: 'Universidade B' }]
+    return route.fulfill({ json: { status: 'ready', total: empty ? 0 : 2, page_size: 1, items: empty ? [] : items,
       source: { label: 'Inep', url: 'https://www.gov.br/inep/', year: '2025', states_covered: '2' } } })
   })
-  await page.route('**/university-media/reitoria-ufmg-pampulha.jpg', (route) => route.abort())
-  const brokenPhoto = page.waitForRequest('**/university-media/reitoria-ufmg-pampulha.jpg')
   await page.goto('/#/jornada')
-  await page.getByRole('textbox', { name: 'Qual graduação você deseja cursar?' }).fill('Psicologia')
-  const state = page.getByRole('combobox', { name: 'Em qual estado você deseja estudar?' })
+  await chooseObjectiveOption(page, 'Área profissional', 'Psicologia')
+  await chooseObjectiveOption(page, 'Graduação', 'Psicologia')
+  const state = page.getByRole('combobox', { name: 'Em qual estado?' })
+  const city = page.getByRole('combobox', { name: 'Em qual cidade?' })
   await state.selectOption('BA')
   await state.selectOption('MG')
-  const city = page.getByRole('combobox', { name: 'Em qual cidade você deseja estudar?' })
   await city.selectOption('3106200')
+  await page.getByRole('textbox', { name: 'Pesquisar cidade' }).fill('betim')
+  await expect(city.getByRole('option', { name: 'Betim' })).toHaveCount(1)
+  await page.getByRole('textbox', { name: 'Pesquisar cidade' }).clear()
   await expect(city.getByRole('option', { name: 'Paulo Afonso' })).toHaveCount(0)
-  await expect(page.getByText(/2 instituições · 3 registros/)).toBeVisible()
-  const cards = page.locator('.journey-university')
-  await expect(cards).toHaveCount(2)
-  await cards.first().scrollIntoViewIfNeeded()
-  await brokenPhoto
-  await expect(cards.first().locator('.university-photo')).toHaveCount(0)
-  await expect(cards.first().locator('.university-art svg')).toBeVisible()
-  await expect(cards.last().locator('.university-logo')).toHaveCount(0)
-  await cards.last().getByRole('button', { name: 'Favoritar', exact: true }).click()
-  await page.getByRole('button', { name: 'Ver favoritas (1)' }).click()
-  await expect(cards).toHaveCount(1)
-  await expect(cards.first()).toContainText('Faculdade sem foto')
-  await page.getByRole('button', { name: 'Voltar aos resultados' }).click()
+  await expect(page.getByText('O catálogo disponível tem cobertura parcial.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '2 instituições encontradas' })).toBeVisible()
+  const rows = page.locator('.university-list li')
+  await expect(rows).toHaveText(['Universidade A'])
   await page.getByRole('button', { name: 'Próxima', exact: true }).click()
-  await expect(cards.first()).toContainText('Terceira oferta')
+  await expect(rows).toHaveText(['Universidade B'])
   await city.selectOption('3106705')
-  await expect(page.getByText(/Não encontramos instituições com essa graduação na cidade selecionada/)).toBeVisible()
-  await page.getByRole('button', { name: 'Belo Horizonte', exact: true }).click()
-  await expect(city).toHaveValue('3106200')
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Ver favoritas (1)' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '0 instituições encontradas' })).toBeVisible()
+  await chooseObjectiveOption(page, 'Área profissional', 'Direito')
+  await chooseObjectiveOption(page, 'Graduação', 'Direito')
+  await expect(page.locator('.university-subject h3')).toHaveText('Direito')
+  await expect(state).toHaveValue('')
+  await expect(city).toBeDisabled()
+  await expect(rows).toHaveText(['Universidade A'])
+})
+
+test('usa municípios do IBGE durante falhas e distingue conexão de indisponibilidade', async ({ page }) => {
+  await page.route('**/api/institutions/geography?*', (route) => route.fulfill({ status: 503 }))
+  await page.route('**/api/institutions?*', (route) => route.abort())
+  await page.goto('/#/jornada')
+  await chooseObjectiveOption(page, 'Área profissional', 'Psicologia')
+  await chooseObjectiveOption(page, 'Graduação', 'Psicologia')
+  await page.getByRole('combobox', { name: 'Em qual estado?' }).selectOption('BA')
+  await page.getByRole('combobox', { name: 'Em qual cidade?' }).selectOption('2927408')
+  await expect(page.getByText('Não foi possível conectar ao serviço de universidades.')).toBeVisible()
+  await expect(page.getByText(/Municípios de referência/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: '0 instituições encontradas' })).toHaveCount(0)
+  await page.route('**/api/institutions?*', (route) => route.fulfill({ status: 503 }))
+  await page.getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(page.getByText('O catálogo nacional está indisponível no momento.')).toBeVisible()
 })

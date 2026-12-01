@@ -7,6 +7,7 @@ import { IntegratedPreparation } from './integrated-preparation'
 import { careerContext } from './career-context'
 import { CareerOrbit, formatIndex, InterestCounter } from './career-horizon'
 import { InstitutionSearch, type Institution } from './institution-search'
+import { ObjectivePicker, areaOptions, courseOptions } from './objective-picker'
 import { trails, type Trail } from './trails'
 import { AnimatedButton, GlassCard } from './visuals'
 
@@ -21,13 +22,14 @@ export type AreaId = typeof enemAreas[number]['id']
 type Scores = Partial<Record<AreaId, number>>
 type AcademicRecord = { origin: 'enem' | 'simulado'; scores: Scores }
 type Selection = { process: string; edition: string; competition_category: string; shift: string | null;
-  source: string; cutoff: number | null }
+  source: string; cutoff: number | null; enem_weights?: Partial<Record<AreaId, number>> }
 export type Preparation = {
   current: number | null; target: number | null; gap: number | null; method: 'simple' | 'weighted'
   priorities: AreaId[]; areas: { id: AreaId; score: number | null; weight: number | null; minimum: number | null;
     below_minimum: boolean; possible_gain: number | null }[]
   references: Selection[]; reference: number | null
   study_areas?: StudyArea[]
+  weight_basis?: 'official' | 'pedagogical' | 'equal'
 }
 
 function Gauge({ preparation, still }: { preparation?: Preparation; still: boolean }) {
@@ -84,16 +86,20 @@ function ScoreForm({ record, onRecord }: { record?: AcademicRecord; onRecord: (r
 }
 
 export function JourneyOverview({ vocational, name, area, course, target, institution, offer, record, preparation, failure, still,
-  onArea, onCourse, onSelect, onTarget, onRecord, onReference, onRetry, onFinish }: {
+  objectiveChosen, state, city, onState, onCity, onExplore, updating,
+  onArea, onCourse, onTarget, onRecord, onReference, onRetry, onFinish }: {
   vocational?: GeneralResult; name?: string; area?: Trail; course: string; target: string; institution?: string; offer?: Institution
   record?: AcademicRecord; preparation?: Preparation; failure?: string; still: boolean
-  onArea: (id: string) => void; onCourse: (course: string) => void; onSelect: (institution: Institution) => void
+  objectiveChosen: boolean; updating: boolean; state: string; city: string; onState: (value: string) => void; onCity: (value: string) => void
+  onExplore: () => void; onArea: (id: string) => void; onCourse: (course: string, areaId?: string) => void
   onTarget: (target: string) => void; onRecord: (record?: AcademicRecord) => void; onReference: (reference?: number) => void
   onRetry: () => void; onFinish?: () => void
 }) {
   const recommended = vocational?.recommendations ?? []
   const report = vocational?.academic
   const recommendation = recommended.find(({ id }) => id === area?.id)
+  const leaders = recommended.filter(({ rank }) => rank === 1)
+  const initialAffinity = leaders.flatMap(({ id }) => trails.filter((trail) => trail.id === id)).map(({ name }) => name)
   const chosenCourse = offer?.course || course
   const reference = preparation?.references[preparation.reference ?? -1]
   const score = preparation?.current
@@ -110,9 +116,11 @@ export function JourneyOverview({ vocational, name, area, course, target, instit
     </header>
     <section className="horizon-hero journey-hero prep-hero">
       <div className="horizon-hero-copy">
-        <p className="horizon-kicker">{chosenCourse ? 'Sua graduação escolhida' : recommendation?.rank === 1 ? 'Sua maior afinidade' : 'Explore uma área profissional'}</p>
+        <p className="horizon-kicker">{objectiveChosen ? 'Seu objetivo profissional' : recommendation?.rank === 1 ? 'Sua maior afinidade' : 'Explore uma área profissional'}</p>
         <h2>{chosenCourse || area?.name || 'Descubra suas possibilidades'}</h2>
         {chosenCourse && area && <p className="prep-area-name">{area.name}</p>}
+        {objectiveChosen && initialAffinity.length > 0 && !leaders.some(({ id }) => id === area?.id) &&
+          <p>Maior afinidade na avaliação: {initialAffinity.join(' e ')}.</p>}
         <p>{area?.summary ?? 'Explore uma das 13 áreas, conheça seus cursos e encontre uma universidade.'}</p>
         {chosenCourse && area && <p>{careerContext[area.id].study}</p>}
         {recommendation && <div className="prep-affinity"><strong><InterestCounter score={recommendation.score} still={still} /> / 100</strong>
@@ -120,21 +128,12 @@ export function JourneyOverview({ vocational, name, area, course, target, instit
         {report && recommendation && area && <p>Graduações para explorar: {area.courses.join(', ')}.</p>}
         {vocational && !recommended.length && <p>Nenhuma área atingiu o limite experimental de afinidade. Você pode explorar todas as trilhas.</p>}
         <div className="journey-pickers">
-          <label>Área profissional <select value={area?.id ?? ''} onChange={(event) => onArea(event.target.value)}>
-            <option value="">Selecione uma área</option>
-            {!!recommended.length && <optgroup label="Áreas recomendadas">{recommended.map(({ id }) => {
-              const trail = trails.find((item) => item.id === id)
-              return trail && <option value={id} key={id}>{trail.name}</option>
-            })}</optgroup>}
-            <optgroup label="Explorar outras áreas">{trails.filter((trail) => !recommended.some(({ id }) => id === trail.id))
-              .map((trail) => <option key={trail.id} value={trail.id}>{trail.name}</option>)}</optgroup>
-          </select></label>
-          <label>Graduação <select value={course} disabled={!area} onChange={(event) => onCourse(event.target.value)}>
-            <option value="">Escolha uma graduação</option>
-            {course && !area?.courses.some((name) => name === course) && <option>{course}</option>}
-            {area?.courses.map((name) => <option key={name}>{name}</option>)}
-          </select></label>
+          <ObjectivePicker label="Área profissional" value={area?.id ?? ''} groups={areaOptions(vocational)}
+            placeholder="Escolha uma área" onSelect={onArea} />
+          <ObjectivePicker label="Graduação" value={course} groups={courseOptions(area, course)}
+            placeholder="Escolha uma graduação" onSelect={onCourse} searchCatalog />
         </div>
+        <button className="secondary objective-edit" type="button" onClick={onExplore}>{objectiveChosen ? 'Alterar objetivo' : 'Quero explorar outra carreira'}</button>
         {course && <a className="horizon-cta" href="#onde-estudar" onClick={(event) => {
           event.preventDefault()
           const catalog = document.getElementById('onde-estudar')
@@ -149,8 +148,9 @@ export function JourneyOverview({ vocational, name, area, course, target, instit
     {failure && <div className="journey-notice" role="alert">{failure}
       {' '}<button type="button" className="secondary" onClick={onRetry}>Tentar novamente</button></div>}
     {report ? <>
+      {updating && <p className="journey-muted" role="status">Atualizando prioridades para seu objetivo…</p>}
       <IntegratedPreparation report={report} still={still} course={chosenCourse} affinity={recommendation ? area?.name : undefined}
-        adjusted={preparation?.study_areas} weighted={preparation?.method === 'weighted'} />
+        adjusted={preparation?.study_areas} weighted={preparation?.method === 'weighted'} pedagogical={preparation?.weight_basis === 'pedagogical'} />
       {institution && <GlassCard className="journey-card prep-section" id="meta">
         <h2>Referência de ingresso</h2>
         <p>{institution} · {chosenCourse}{offer?.campus && ' · ' + offer.campus}</p>
@@ -163,6 +163,10 @@ export function JourneyOverview({ vocational, name, area, course, target, instit
           {reference.shift && ' · ' + reference.shift}{reference.cutoff != null && ' · Nota de corte histórica: ' + formatIndex(reference.cutoff)}
           {' · '}<a href={reference.source} target="_blank" rel="noreferrer">Fonte oficial</a></p>
           : <p className="journey-muted">Referência oficial de ingresso indisponível ou ainda sem seleção.</p>}
+        {reference?.enem_weights && <dl className="institution-facts">
+          {enemAreas.map(({ id, label }) => reference.enem_weights?.[id] != null &&
+            <div key={id}><dt>Peso oficial em {label}</dt><dd>{reference.enem_weights[id]}</dd></div>)}
+        </dl>}
       </GlassCard>}
     </> : <>
     <section className="prep-section" aria-labelledby="prep-title">
@@ -254,7 +258,7 @@ export function JourneyOverview({ vocational, name, area, course, target, instit
     </GlassCard>
     </>}
 
-    <InstitutionSearch key={area?.id} course={course} selected={offer?.id} onSelect={onSelect} still={still} />
+    <InstitutionSearch course={course} area={area} state={state} city={city} onState={onState} onCity={onCity} />
     {onFinish && <footer className="prep-footer"><AnimatedButton type="button" className="secondary" onClick={onFinish}>
       <LogOut size={18} aria-hidden="true" /> Finalizar jornada
     </AnimatedButton></footer>}

@@ -12,7 +12,8 @@ import { Navbar, type PageSection } from './navbar'
 import { AnimatePresence, domMax, LazyMotion, LayoutGroup, MotionConfig, useReducedMotion } from 'motion/react'
 import { AssessmentExit } from './assessment-exit'
 import { CareerRevealAnimation } from './career-reveal'
-import { AcademicJourney, journeyKey, readJourney } from './academic-journey'
+import { AcademicJourney, journeyKey, readJourney, saveObjective } from './academic-journey'
+import { ObjectiveDialog } from './objective-picker'
 import { IntegratedPreparation } from './integrated-preparation'
 import { favoritesKey } from './institution-search'
 import { EndingGlow, JourneyFarewell } from './journey-farewell'
@@ -114,6 +115,7 @@ function App() {
   const reducedMotion = useReducedMotion()
   const [journeyTheme, setJourneyTheme] = useState<string>()
   const [journeyVersion, setJourneyVersion] = useState(0)
+  const [objectiveOpen, setObjectiveOpen] = useState(false)
   const [farewell, setFarewell] = useState(false)
   const [exitOpen, setExitOpen] = useState(false)
   const [ending, setEnding] = useState<{ trail?: Trail; dark: boolean }>()
@@ -338,6 +340,7 @@ function App() {
     setRevealPhase(undefined)
     setFarewell(false)
     setExitOpen(false)
+    setObjectiveOpen(false)
     resultScroll.current = 0
     setSession({ supplements: {}, queue: [] })
     navigate('', true)
@@ -383,11 +386,13 @@ function App() {
     <AnimatedBackground paused={paused} theme={pageTheme} dark={dark} richer={!!general || showJourney}
       dimmed={revealing && !simplified && revealPhase === "opening"} wave={!simplified && (!!ending || (revealing && revealPhase === "wave") || !!resultDetail || !!trail || (showJourney && !!journeyTheme))} />
     <Navbar active={section} stage={revealing ? 'reveal' : showQuestions || supplementTrail ? 'assessment' : session.general ? 'result' : 'initial'}
-      progress={progress} dark={dark} paused={paused} style={themeStyle(islandTheme, dark)}
+      progress={progress} dark={dark} paused={paused} style={themeStyle(showJourney ? pageTheme : islandTheme, dark)}
       route={route} onTheme={toggleTheme} onPause={toggleAnimations} onAbandon={() => setExitOpen(true)} onFinish={() => setFarewell(true)} />
     <main className={'scene' + (showQuestions || supplementTrail ? ' scene-questionnaire' : '')}>
       <div className="container scene-content">
-        {showJourney ? <AcademicJourney key={journeyVersion} vocational={session.general?.result} name={session.general?.name} dark={dark} still={simplified} onTheme={setJourneyTheme} onFinish={() => setFarewell(true)} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
+        {showJourney ? <AcademicJourney key={journeyVersion} vocational={session.general?.result} name={session.general?.name}
+          dark={dark} still={simplified} onTheme={setJourneyTheme} onFinish={() => setFarewell(true)}
+          onExplore={() => setObjectiveOpen(true)} /> : revealing ? <CareerRevealAnimation leaders={leaders} simplified={simplified} dark={dark}
           onWave={beginWave} onComplete={finishReveal} /> : trail ? <div className="career-page" key={trail.id}>
           <nav className="breadcrumbs" aria-label="Caminho da área profissional">
             <ol>
@@ -437,9 +442,9 @@ function App() {
           choices={general.choices} metadata={metadata[resultDetail.id]} heading={heading}
           still={simplified} supplement={!!session.supplements[resultDetail.id]} />
         : general ? <CareerHorizon result={general.result} items={recommendations} heading={heading}
-          dark={dark} still={simplified} selection={selection} nextArea={nextArea}
+          dark={dark} still={simplified}
           academicSummary={general.result.academic && <IntegratedPreparation report={general.result.academic} still={simplified} summary />}
-          onToggle={toggleSelection} onStart={startSelection} onForget={forget} onRestart={restart}
+          onExplore={() => setObjectiveOpen(true)} onForget={forget} onRestart={restart}
           onOpen={() => { resultScroll.current = window.scrollY }} /> : showCatalog ? <>
           <section className="banner intro">
             <Compass className="hero-icon" aria-hidden="true" strokeWidth={0.65} />
@@ -482,6 +487,14 @@ function App() {
         </section>}
       </div>
     </main>
+    {objectiveOpen && (showJourney || !!general) && <ObjectiveDialog result={session.general?.result}
+      areaId={readJourney().areaId} course={readJourney().course} dark={dark} onCancel={() => setObjectiveOpen(false)}
+      onConfirm={(areaId, course) => {
+        saveObjective(areaId, course)
+        setObjectiveOpen(false)
+        setJourneyVersion((value) => value + 1)
+        navigate('/jornada')
+      }} />}
     <AnimatePresence>
       {exitOpen && (showQuestions || supplementTrail) && <AssessmentExit still={simplified}
         onContinue={() => setExitOpen(false)} onExit={reset} />}

@@ -1,4 +1,5 @@
 ﻿import { expect, test, type Page } from '@playwright/test'
+import { chooseObjectiveOption } from './objective-tools'
 
 test.beforeEach(async ({ page }, info) => {
   if (info.title.startsWith('4.0')) return
@@ -87,9 +88,9 @@ test('fluxo real, edição, progresso, erro, envio único, resultados e aprofund
   await expect(page.getByRole('heading', { name: 'O futuro é feito de escolhas.' })).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(2)
 
-  await page.getByText('Planejar aprofundamentos', { exact: true }).click()
-  await page.getByRole('checkbox', { name: /Adicionar Tecnologia/ }).check()
-  await page.getByRole('checkbox', { name: /Adicionar Medicina/ }).check()
+  await page.getByRole('link', { name: 'Explorar outras áreas profissionais' }).click()
+  await page.getByRole('checkbox', { name: 'Tecnologia e programação', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Medicina e saúde', exact: true }).check()
   await page.getByRole('button', { name: 'Começar aprofundamento (2)' }).click()
   for (let i = 0; i < 7; i++) await answer(page, 3, i === 6)
 
@@ -407,8 +408,8 @@ test('3.0 retoma o rascunho, percorre 60 perguntas e separa desconhecimento', as
 
 test('3.0 Jornada usa notas opcionais e persiste a meta sem diagnóstico', async ({ page }) => {
   await page.goto('/#/jornada')
-  await page.getByRole('combobox', { name: 'Área profissional' }).selectOption('engenharia')
-  await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Engenharia Civil')
+  await chooseObjectiveOption(page, 'Área profissional', 'Engenharia')
+  await chooseObjectiveOption(page, 'Graduação', 'Engenharia Civil')
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'engenharia')
   await expect(page.getByRole('meter')).toHaveCount(0)
   await page.getByText('Definir meta pessoal', { exact: true }).click()
@@ -420,7 +421,7 @@ test('3.0 Jornada usa notas opcionais e persiste a meta sem diagnóstico', async
   await expect(page.getByText('68 pontos até sua meta.')).toBeVisible()
   await expect(page.getByRole('meter', { name: 'Matemática e suas Tecnologias' })).toHaveAttribute('aria-valuenow', '612')
   await page.reload()
-  await expect(page.getByRole('combobox', { name: 'Graduação', exact: true })).toHaveValue('Engenharia Civil')
+  await expect(page.locator('summary[aria-label=Graduação]')).toContainText('Engenharia Civil')
   await expect(page.getByText('68 pontos até sua meta.')).toBeVisible()
   await page.getByText('Editar meta pessoal', { exact: true }).click()
   await page.getByRole('spinbutton', { name: 'Meta em pontos' }).fill('600')
@@ -490,14 +491,14 @@ test('Jornada troca de afinidade e distingue lista parcial de resultado vazio', 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vamos construir seu futuro.')
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'psicologia')
   await expect(page.getByRole('meter', { name: 'Matemática e suas Tecnologias' })).toHaveCount(0)
-  await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Psicologia')
-  await expect(page.getByRole('heading', { name: 'Onde estudar Psicologia?' })).toBeVisible()
-  await expect(page.getByText(/Lista parcial/)).toBeVisible()
-  await expect(page.locator('.journey-university')).toContainText('UFMG')
-  await page.getByRole('combobox', { name: 'Área profissional' }).selectOption('direito')
-  await page.getByRole('combobox', { name: 'Graduação', exact: true }).selectOption('Direito')
+  await chooseObjectiveOption(page, 'Graduação', 'Psicologia')
+  await expect(page.locator('.university-subject h3')).toHaveText('Psicologia')
+  await expect(page.getByText(/A lista mostra referências verificadas/)).toBeVisible()
+  await expect(page.locator('.university-list')).toContainText('UFMG')
+  await chooseObjectiveOption(page, 'Área profissional', 'Direito')
+  await chooseObjectiveOption(page, 'Graduação', 'Direito')
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'direito')
-  await expect(page.getByText('Nenhuma oferta encontrada com estes filtros.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '0 instituições encontradas' })).toBeVisible()
   await page.setViewportSize({ width: 360, height: 800 })
   await page.getByRole('button', { name: 'Ativar modo escuro' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -571,7 +572,7 @@ test('Jornada sem afinidade ou notas continua acessível durante uma falha do c�
   await page.getByRole('alert').getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('meter')).toHaveCount(0)
-  await page.getByRole('combobox', { name: 'Área profissional' }).selectOption('humanas')
+  await chooseObjectiveOption(page, 'Área profissional', 'Ciências humanas')
   await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'humanas')
   await expect(page.getByText('Índice de interesse na área')).toHaveCount(0)
   expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360)
@@ -627,7 +628,9 @@ test('clique duplo confirma uma pergunta por vez e Escape conserva seleção e f
   await expect(page.getByRole('radio').nth(1)).toBeChecked()
   await choices.nth(2).click()
   await expect(question).toHaveText(first!)
-  await choices.nth(3).dblclick()
+  const answerText = choices.nth(3).locator('span')
+  await answerText.dblclick()
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('')
   await expect(question).not.toHaveText(first!)
   await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
   const second = await question.textContent()
@@ -663,4 +666,52 @@ test.describe('avaliação por toque', () => {
     await expect(heading).not.toHaveText(initial!)
     await expect(page.locator('main').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
   })
+})
+
+test('objetivo livre sincroniza os seletores e preserva a afinidade e o IPU', async ({ page, request }) => {
+  const maximum = await realMaximum(request)
+  const design = maximum.recommendations.find(({ id }) => id === 'design')!
+  const psychology = maximum.recommendations.find(({ id }) => id === 'psicologia')!
+  const survey = await (await request.get('/api/questionnaire?version=geral-5')).json()
+  const integrated = await (await request.post('/api/evaluations', { data: {
+    version: survey.version, form: survey.form,
+    answers: survey.questions.map(({ id }: { id: string }) => ({ id, value: 0 })),
+  } })).json()
+  const original = { ...integrated, recommendations: [design, { ...psychology, rank: 2 }] }
+  await page.addInitScript((result) => {
+    const key = 'proficiencia:avaliacao-v2'
+    if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, JSON.stringify({
+      general: { name: 'Estudante', result, choices: [] }, supplements: {}, queue: [],
+    }))
+  }, original)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/resultado')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'design')
+  await page.getByRole('button', { name: 'Quero explorar outra carreira' }).click()
+  await expect(page.getByRole('dialog', { name: 'Escolha seu objetivo profissional' })).toBeVisible()
+  await page.locator('dialog summary[aria-label="Área profissional"]').click()
+  const search = page.getByRole('textbox', { name: 'Pesquisar área profissional' })
+  await expect(search).toBeFocused()
+  await search.fill('Medicina')
+  await search.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await chooseObjectiveOption(page, 'Graduação', 'Medicina')
+  const scoring = page.waitForResponse((response) => response.url().includes('/api/academic/preparation') &&
+    response.request().postDataJSON()?.goal_course === 'Medicina')
+  await page.getByRole('button', { name: 'Confirmar objetivo' }).click()
+  expect((await (await scoring).json()).weight_basis).toBe('pedagogical')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'saude')
+  await expect(page.getByText('Maior afinidade na avaliação: Artes e design.')).toBeVisible()
+  await expect(page.locator('.university-subject h3')).toHaveText('Medicina')
+  await chooseObjectiveOption(page, 'Área profissional', 'Psicologia')
+  await chooseObjectiveOption(page, 'Graduação', 'Psicologia')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'psicologia')
+  await expect(page.locator('summary[aria-label=Graduação]')).toContainText('Psicologia')
+  await page.reload()
+  await expect(page.locator('summary[aria-label=Graduação]')).toContainText('Psicologia')
+  await page.goto('/#/resultado')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-career-theme', 'design')
+  const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('proficiencia:avaliacao-v2')!).general.result)
+  expect(saved).toEqual(original)
+  expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390)
 })

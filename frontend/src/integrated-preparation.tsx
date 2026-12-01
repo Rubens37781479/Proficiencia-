@@ -28,8 +28,9 @@ function Ipu({ score, still }: { score: number | null; still: boolean }) {
   </div>
 }
 
-export function IntegratedPreparation({ report, still, adjusted, weighted, course, affinity, summary }: {
-  report: AcademicReport; still: boolean; adjusted?: StudyArea[]; weighted?: boolean; course?: string; affinity?: string; summary?: boolean
+export function IntegratedPreparation({ report, still, adjusted, weighted, pedagogical, course, affinity, summary }: {
+  report: AcademicReport; still: boolean; adjusted?: StudyArea[]; weighted?: boolean; pedagogical?: boolean
+  course?: string; affinity?: string; summary?: boolean
 }) {
   const areas = adjusted?.map((row) => {
     const original = report.areas.find(({ id }) => id === row.id)
@@ -61,7 +62,8 @@ export function IntegratedPreparation({ report, still, adjusted, weighted, cours
         <h2>O que você precisa desenvolver</h2>
         <p className="journey-muted ipu-weight-note">{weighted
           ? 'Prioridades ajustadas pelos pesos oficiais da referência escolhida.'
-          : 'Prioridades calculadas com pesos pedagógicos iguais.'}</p>
+          : pedagogical ? 'Prioridades ajustadas com sugestões pedagógicas para seu objetivo.'
+          : 'Prioridades calculadas com pesos iguais.'}</p>
         <div className="prep-priorities">{areas.map((area) => {
           const Icon = icons[area.id as keyof typeof icons] ?? Target
           return <GlassCard className="journey-card prep-priority" data-priority={area.classification === 'Prioridade alta'} key={area.id}>

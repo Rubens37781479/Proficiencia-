@@ -1,6 +1,7 @@
 ﻿from fastapi.testclient import TestClient
 
 from app.catalog import AREAS
+from app.academic import AREAS as ENEM_AREAS
 from app.main import app
 
 client = TestClient(app)
@@ -85,7 +86,22 @@ def test_preparation_uses_reference_for_matching_ies_course_and_campus(tmp_path,
     assert len(result["references"]) == 1
     observed = dict.fromkeys(scores, 65)
     observed.update(matematica=60, humanas=20)
-    integrated = client.post("/api/academic/preparation", json={"observed": observed, "offer_id": offer["id"]}).json()
+    integrated = client.post("/api/academic/preparation", json={
+        "observed": observed, "offer_id": offer["id"], "goal_area": "direito", "goal_course": "Direito",
+    }).json()
     assert integrated["method"] == "weighted" and integrated["reference"] == 0
+    assert integrated["weight_basis"] == "official"
     assert integrated["study_areas"][0]["id"] == "matematica"
     assert "current" not in integrated
+
+
+def test_objectives_change_only_preparation_weights():
+    observed = dict.fromkeys(ENEM_AREAS, 40)
+    body = {"observed": observed}
+    route = "/api/academic/preparation"
+    health = client.post(route, json={**body, "goal_area": "saude", "goal_course": "Medicina"}).json()
+    law = client.post(route, json={**body, "goal_area": "direito", "goal_course": "Direito"}).json()
+    assert health["weight_basis"] == law["weight_basis"] == "pedagogical"
+    assert {row["id"] for row in health["study_areas"][:2]} == {"matematica", "natureza"}
+    assert {row["id"] for row in law["study_areas"][:2]} == {"humanas", "redacao"}
+    assert "ipu" not in health and "current" not in health

@@ -1,4 +1,5 @@
 ﻿"""Read-only API for the published INEP snapshot."""
+import logging
 import os
 import re
 import sqlite3
@@ -15,6 +16,7 @@ from .selection_catalog import admissions_for
 
 SOURCE = "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior"
 DEFAULT_DB = Path(__file__).resolve().parents[2] / "database" / "institutions.sqlite3"
+logger = logging.getLogger(__name__)
 SCHEMA_VERSION = "2"
 router = APIRouter(prefix="/api/institutions", tags=["Instituições de ensino superior"])
 MODALITIES = {"1": "Presencial", "2": "A distância"}
@@ -71,9 +73,11 @@ def read_legacy_snapshot(db):
 
 @contextmanager
 def snapshot():
-    path = Path(os.environ.get("PROFICIENCIA_INSTITUTIONS_DB", str(DEFAULT_DB)))
+    path = catalog_path()
     source = {"label": "Inep — Censo da Educação Superior", "url": SOURCE}
     if not path.is_file():
+        logger.warning("Base do Inep ausente em %s", path)
+        source["availability"] = "not_imported"
         yield None, source
         return
     try:
@@ -87,9 +91,16 @@ def snapshot():
             elif version == SCHEMA_VERSION:
                 yield db, metadata
             else:
+                logger.error("Versão incompatível da base do Inep em %s: %r", path, version)
+                source["availability"] = "incompatible"
                 yield None, source
     except sqlite3.Error:
+        logger.exception("Erro ao consultar a base do Inep em %s", path)
         raise HTTPException(503, "O catálogo local está temporariamente indisponível.") from None
+
+
+def catalog_path():
+    return Path(os.environ.get("PROFICIENCIA_INSTITUTIONS_DB", str(DEFAULT_DB)))
 
 
 def cached(response: Response, db):
@@ -102,7 +113,7 @@ def institutions(
     course: Annotated[str, Query(max_length=120)] = "",
     state: State = "",
     city: Annotated[str, Query(max_length=100)] = "",
-    city_code: Annotated[str, PathParam(pattern=r"^(?:[0-9]{7})?$")] = "",
+    city_code: Annotated[str, Query(pattern=r"^(?:[0-9]{7})?$")] = "",
     name: Annotated[str, Query(max_length=150)] = "",
     category: Literal["", "Pública", "Privada"] = "",
     modality: Literal["", "Presencial", "A distância", "Semipresencial"] = "",
@@ -111,6 +122,7 @@ def institutions(
     order: Literal["institution", "city", "course"] = "institution",
     page: Page = 1,
     page_size: PageSize = 9,
+    group_by: Literal["offer", "institution"] = "offer",
 ):
     filters = []
     params = []
@@ -129,8 +141,9 @@ def institutions(
         params.append(city_code)
     for column, value in (("city_key", "" if city_code else city), ("name_key", name)):
         if normalized(value):
-            filters.append(column + " LIKE ?")
-            params.append("%" + normalized(value) + "%")
+            exact_city = column == "city_key" and group_by == "institution"
+            filters.append(column + (" = ?" if exact_city else " LIKE ?"))
+            params.append(normalized(value) if exact_city else "%" + normalized(value) + "%")
     if normalized(course).startswith("licenciatura em "):
         filters.append("degree = 'Licenciatura'")
     if cutoff:
@@ -143,13 +156,18 @@ def institutions(
                   "page": page, "page_size": page_size, "source": source, "suggestions": []}
         if db is None:
             return result
-        result["total"] = db.execute("SELECT COUNT(*) FROM institutions WHERE " + condition, params).fetchone()[0]
         result["institution_total"] = db.execute(
             "SELECT COUNT(DISTINCT ies_code) FROM institutions WHERE " + condition, params,
         ).fetchone()[0]
+        if group_by == "institution":
+            result["total"] = result["institution_total"]
+            query = ("SELECT ies_code AS id, MIN(name) AS name FROM institutions WHERE " + condition
+                     + " GROUP BY ies_code ORDER BY MIN(name_key), ies_code")
+        else:
+            result["total"] = db.execute("SELECT COUNT(*) FROM institutions WHERE " + condition, params).fetchone()[0]
+            query = "SELECT " + FIELDS + " FROM institutions WHERE " + condition + " ORDER BY " + sorting + ", id"
         result["items"] = [dict(row) for row in db.execute(
-            "SELECT " + FIELDS + " FROM institutions WHERE " + condition + " ORDER BY " + sorting
-            + ", id LIMIT ? OFFSET ?", [*params, page_size, (page - 1) * page_size],
+            query + " LIMIT ? OFFSET ?", [*params, page_size, (page - 1) * page_size],
         )]
         key = course_key(course)
         if key and not result["total"]:
@@ -161,17 +179,32 @@ def institutions(
 
 
 @router.get("/geography", summary="Estados e cidades com registros do curso")
-def geography(response: Response, course: Annotated[str, Query(min_length=2, max_length=120)], state: State = ""):
+def geography(response: Response, course: Annotated[str, Query(min_length=2, max_length=120)], state: State = "",
+              name: Annotated[str, Query(max_length=150)] = "",
+              category: Literal["", "Pública", "Privada"] = "",
+              modality: Literal["", "Presencial", "A distância", "Semipresencial"] = "",
+              admission: Annotated[str, Query(max_length=60)] = "",
+              cutoff: Literal["", "available", "unavailable"] = ""):
     uf = state_code(state)
     localities = ibge_snapshot()["states"]
     condition = "course_key = ?"
     params = [course_key(course)]
+    for column, value in (("category", category), ("modality", modality), ("admission", admission)):
+        if value:
+            condition += " AND " + column + " = ?"
+            params.append(value)
+    if normalized(name):
+        condition += " AND name_key LIKE ?"
+        params.append("%" + normalized(name) + "%")
+    if cutoff:
+        condition += " AND cutoff IS " + ("NOT NULL" if cutoff == "available" else "NULL")
     if normalized(course).startswith("licenciatura em "):
         condition += " AND degree = 'Licenciatura'"
     with snapshot() as (db, _):
         cached(response, db)
         if db is None:
-            return {"status": "unavailable", "states": [], "cities": []}
+            return {"status": "unavailable", "states": [],
+                    "cities": municipality_items(localities, uf) if uf else []}
         states = [{"code": row["state"], "name": localities[row["state"]]["name"]}
                   for row in db.execute("SELECT DISTINCT state FROM institutions WHERE " + condition + " ORDER BY state", params)
                   if row["state"] in localities]
@@ -272,8 +305,12 @@ def municipalities(response: Response, state: Annotated[str, Query(pattern=r"^[A
     uf = state_code(state)
     data = ibge_snapshot()
     response.headers["Cache-Control"] = "public, max-age=86400"
-    return {"items": [{"code": entry[0], "name": entry[1], "state": uf} for entry in data["states"][uf]["municipalities"]],
+    return {"items": municipality_items(data["states"], uf),
             "source": {"url": data["url"], "imported_at": data["imported_at"]}}
+
+
+def municipality_items(localities, uf):
+    return [{"code": entry[0], "name": entry[1], "state": uf} for entry in localities[uf]["municipalities"]]
 
 
 @router.get("/locations", summary="Locais de oferta identificados no Censo")

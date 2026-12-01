@@ -42,7 +42,32 @@ def test_catalog_without_import(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.json()["status"] == "unavailable"
     assert response.json()["items"] == []
+    assert response.json()["source"]["availability"] == "not_imported"
+    geography = client.get("/api/institutions/geography", params={"course": "Medicina", "state": "PE"}).json()
+    assert geography["status"] == "unavailable"
+    assert {"code": "2611606", "name": "Recife", "state": "PE"} in geography["cities"]
     assert client.get("/api/institutions", params={"course": "Medicina", "page": 0}).status_code == 422
+
+
+def test_grouped_institutions_filter_before_pagination(tmp_path, monkeypatch):
+    path = tmp_path / "catalog.sqlite3"
+    ies = StringIO("CO_IES;NO_IES\n1;Universidade Alfa\n2;Universidade Beta\n")
+    courses = StringIO(
+        "CO_CURSO;CO_IES;NO_CURSO;SG_UF;NO_MUNICIPIO;CO_MUNICIPIO\n"
+        "11;1;Psicologia;MG;Belo Horizonte;3106200\n"
+        "12;1;Psicologia;MG;Belo Horizonte;3106200\n"
+        "13;2;Psicologia;MG;Betim;3106705\n"
+    )
+    monkeypatch.setenv("PROFICIENCIA_INSTITUTIONS_DB", str(path))
+    assert import_catalog(ies, courses, 2025, path) == 3
+    params = {"course": "Psicologia", "state": "MG", "group_by": "institution", "page_size": 1}
+    first = client.get("/api/institutions", params=params).json()
+    second = client.get("/api/institutions", params={**params, "page": 2}).json()
+    city = client.get("/api/institutions", params={**params, "city_code": "3106200"}).json()
+    assert first["total"] == second["total"] == 2
+    assert first["items"] == city["items"] == [{"id": "1", "name": "Universidade Alfa"}]
+    assert second["items"] == [{"id": "2", "name": "Universidade Beta"}]
+    assert city["total"] == 1
 
 
 def test_previous_snapshot_remains_searchable_without_reimport(tmp_path, monkeypatch):
@@ -187,6 +212,9 @@ def test_geography_uses_course_offers_and_keeps_distinct_institution_count(tmp_p
     facets = client.get("/api/institutions/geography", params={"course": "Sistemas de Informacao", "state": "BA"}).json()
     assert facets["states"] == [{"code": "BA", "name": "Bahia"}]
     assert facets["cities"] == [{"code": "2924009", "name": "Paulo Afonso", "region": 290024}]
+    filters = {"course": "Sistemas de Informação", "state": "BA", "modality": "Presencial"}
+    assert client.get("/api/institutions/geography", params={**filters, "name": "IES B"}).json()["cities"] == []
+    assert client.get("/api/institutions/geography", params={**filters, "name": "IES A"}).json()["cities"] == facets["cities"]
     report = client.get("/api/institutions", params={"course": "Sistema de Informação", "state": "BA",
                         "city_code": "2924009", "page_size": 1}).json()
     assert report["total"] == 3 and report["institution_total"] == 2 and len(report["items"]) == 1

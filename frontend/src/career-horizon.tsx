@@ -62,11 +62,11 @@ const dimensions: Record<string, string> = {
   C: 'Organizar informações, seguir processos e acompanhar detalhes.',
 }
 
-export function CareerHorizon({ result, items, heading, dark, still, selection, nextArea, academicSummary, onToggle, onStart, onForget, onRestart, onOpen }: {
+export function CareerHorizon({ result, items, heading, dark, still, academicSummary, onExplore, onForget, onRestart, onOpen }: {
   result: GeneralResult; items: RankedTrail[]; heading: RefObject<HTMLHeadingElement | null>
-  dark: boolean; still: boolean; selection: string[]; nextArea?: Trail
+  dark: boolean; still: boolean
   academicSummary?: ReactNode
-  onToggle: (id: string, checked: boolean) => void; onStart: () => void
+  onExplore: () => void
   onForget: () => void; onRestart: () => void; onOpen: () => void
 }) {
   const leaders = items.filter(({ rank }) => rank === 1)
@@ -146,16 +146,8 @@ export function CareerHorizon({ result, items, heading, dark, still, selection, 
       })}</div>
     </section>}
     <footer className="horizon-footer horizon-entry">
-      {!!items.length && <details className="horizon-profile glass-card">
-        <summary>Planejar aprofundamentos{selection.length ? ' (' + selection.length + ')' : ''}</summary>
-        <fieldset className="area-selection"><legend>Selecione áreas para aprofundar</legend>
-          {items.map(({ id, trail }) => <label className="selection" key={id}><input type="checkbox" checked={selection.includes(id)}
-            onChange={(event) => onToggle(id, event.target.checked)} /> Adicionar {trail.name} à seleção de aprofundamento</label>)}
-        </fieldset>
-        {!!selection.length && <AnimatedButton className="primary" onClick={onStart}>Começar aprofundamento ({selection.length})</AnimatedButton>}
-      </details>}
       <div className="result-actions">
-        {nextArea && <a className="primary action-link" href={'#/aprofundar/' + nextArea.id}>Continuar em {nextArea.name}</a>}
+        <AnimatedButton className="secondary" type="button" onClick={onExplore}>Quero explorar outra carreira</AnimatedButton>
         <a className="primary action-link" href="#/jornada">Iniciar preparação universitária</a>
         <a className="secondary action-link" href="#/trilhas">Explorar outras áreas profissionais</a>
         <AnimatedButton className="secondary" type="button" onClick={onRestart}>Reiniciar avaliação</AnimatedButton>
